@@ -55,11 +55,9 @@ Planets become discs under magnification. Mars changes apparent size, Saturn has
 
 ![Sextant sighting with the azimuthal grid](docs/screenshots/sextant_azimuthal_grid.png)
 
-Hold right click and center the sight on the sun, moon, a star, a planet, a comet, or a near body supplied by another mod. The readout gives altitude above the horizon. Middle click cycles the equatorial and horizontal grids.
+Hold right click for a split view: straight ahead on the left, up the index mirror on the right. Put the sun, moon, a star, a planet, a comet, or a near body supplied by another mod just right of the middle, then hold left click and pull down until it sits on the horizon line. Scroll for fine adjustment. The readout gives altitude above the horizon. Ctrl + middle click swings in a shade glass. Middle click cycles the equatorial and horizontal grids.
 
-Sneak while sighting to write the observation into a book in the left hand. Ink and quill are required. The entry records the angle, bearing, brightness, position, and time, but not the identity of the target. `.stars sightings` groups repeated observations. `.stars classify <set> star|wanderer|comet [name]` records your conclusion.
-
-Sighting the sun currently costs you nothing. A real navigator would use a shade glass.
+Sneak while the body is on the line to write the observation into a book in the left hand. Ink and quill are required. The entry records the angle, bearing, brightness, position, and time, but not the identity of the target. `.stars sightings` groups repeated observations. `.stars classify <set> star|wanderer|comet [name]` records your conclusion.
 
 ### Calibrated Astrolabe
 

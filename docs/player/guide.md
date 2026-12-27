@@ -30,7 +30,7 @@ Creative inventory also has a **Star Catalog** (all 88 IAU figures), **The Zodia
 5. Middle click until the scope says **Create Constellation**.
 6. Drag between any two visible stars.
 7. Run `.stars list` and `.stars info selected` to inspect what you drew.
-8. Hold right click with the Sextant on a visible star to read its altitude.
+8. Hold right click with the Sextant, put a visible star just right of the middle, then hold left click and pull down to the horizon to read its altitude.
 9. Hold the Calibrated Astrolabe with the written book in your off-hand and forecast that constellation's next transit.
 
 ## The Night Sky
@@ -214,11 +214,19 @@ The Sextant measures the altitude of the sun, the moon, a star, a planet, or a c
 
 ### How to use it
 
-Hold right click and put the centre of your view on the body. The readout at the top names what you sighted and gives its angle above the horizon in degrees. If several bodies fall in the sight, the one nearest the centre wins.
+Hold right click to look through the telescope. The horizon glass in front of it is silvered down one side, so you see two views at once: straight ahead on the left, and whatever the index mirror points at on the right.
 
-While holding right click, middle click cycles through angle only, the rose equatorial grid, the cyan azimuthal grid, and both grids. Releasing right click restores the grid mode selected with `.stars sky-grid`. The Sextant remembers its own choice for the rest of the session.
+1. With the arm at zero, both halves show the same thing. Put the body just right of the middle, clear of the seam.
+2. Hold left click to free the arm, and pull your view down to the horizon. The right half stays on the body while the left half sinks.
+3. Let go of left click and scroll to turn the drum, five arcminutes a notch, until the body sits on the amber horizon line.
 
-**Sneak while sighting to write the reading down.** Hold a writable book in either hand and keep ink and quill in your inventory. The book gains a dated entry: the angle, the bearing, how bright it looked, the day and hour, and the latitude you stood at.
+When the two touch, the readout names what you sighted and gives its angle above the horizon. Until then it gives the arm's angle and says which way to move it. Hills hide the true horizon nearly everywhere, so the instrument draws its own.
+
+Ctrl and middle click together swing the red, green, or smoked shade glass across the mirror. Use the smoked one for the sun. The two views are drawn on alternate frames, so each refreshes at half your frame rate.
+
+While holding right click, middle click alone cycles through angle only, the rose equatorial grid, the cyan azimuthal grid, and both grids. Releasing right click restores the grid mode selected with `.stars sky-grid`. The Sextant remembers its own choice for the rest of the session.
+
+**Sneak while the body is on the line to write the reading down.** Hold a writable book in either hand and keep ink and quill in your inventory. The book gains a dated entry: the angle, the bearing, how bright it looked, the day and hour, and the latitude you stood at.
 
 The entry does not say what you sighted. It records that *something* stood at that angle at that hour. Angles are written to one arcminute.
 

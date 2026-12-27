@@ -134,8 +134,14 @@
 - Run `.stars render all on`; expected result: everything returns.
 - Restart the client; expected result: every path is on again, because the toggles are a diagnostic
   and are deliberately not saved.
-- Set `.stars sky-grid none`, hold right click with the Sextant, and confirm the on-screen angle above horizon updates for a centered visible star with no grid initially. Middle click repeatedly and confirm the display cycles through rose equatorial, cyan azimuthal, both, and angle-only. Release right click and confirm the saved no-grid setting is restored.
-- In daylight, hold right click with the Sextant and sight the sun; expected result: the readout names `Sun` and shows its angle above the horizon, with no star reading offered.
+- Set `.stars sky-grid none`, hold right click with the Sextant, bring a visible star down to the horizon line, and confirm the on-screen angle above horizon appears with no grid initially. Middle click repeatedly and confirm the display cycles through rose equatorial, cyan azimuthal, both, and angle-only. Release right click and confirm the saved no-grid setting is restored.
+- Hold right click with the Sextant; expected result: a round eyepiece with identical left and right halves, no hand or sextant in view, and no seam in the scene across the divide.
+- Hold left click and pull down; expected result: the right half stays put while the left half sinks, neither half flickers or shows the other's scene, and no block is hit.
+- Release left click and scroll; expected result: only the right half moves. Release right click with the arm open; expected result: the camera returns to the direct view, not the mirror's.
+- Repeat the release by switching hotbar slot, by opening the inventory, and by pausing with Escape while the arm is open. Resize the window while sighting; expected result: the frame and both halves resize cleanly.
+- Hide the interface with F4 while sighting; expected result: a single steady magnified view.
+- Hold Ctrl and middle click; expected result: the right half turns red, green, dark, then clear.
+- In daylight, hold right click with the Sextant and bring the sun down to the line; expected result: the readout names `Sun` and shows its angle above the horizon, with no star reading offered.
 - With a daytime lit moon above the horizon, sight it and confirm the readout names `Moon` and reports a plausible angle.
 - At new moon while the moon is above the horizon, aim at its position and confirm the Sextant does not offer a `Moon` reading; repeat at full moon and confirm that it does.
 - Sight the sun near sunrise or sunset and confirm the reported angle approaches zero as it meets the horizon.

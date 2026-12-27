@@ -594,6 +594,7 @@ Five thousand stars go through it, so the ordinary costs of comfortable code are
 | Sky coordinate grid | Opaque **0.96** | No | `SkyExposure` |
 | Constellation overlay | Ortho | No | `SkyExposure` |
 | Sextant readout | Ortho | No | `SkyExposure` |
+| Sextant view | Before **-0.01** (camera), AfterBlit (capture), Ortho **0.985** (compose) | Captured with it | none |
 
 !!! warning "The star pass must not be gated on sky exposure"
     Vanilla's own starfield settles this: `SystemRenderNightSky` draws at Opaque **0.1** with the
