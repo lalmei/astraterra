@@ -37,6 +37,8 @@ public sealed class AstraTerraModSystem : ModSystem
     private StarPlateRenderer? starPlateRenderer;
     private AstrolabePlannerRenderer? astrolabePlannerRenderer;
     private SextantReadingRenderer? sextantReadingRenderer;
+    private SextantSightController? sextantSightController;
+    private SextantViewRenderer? sextantViewRenderer;
     private SkyCoordinateGridRenderer? skyCoordinateGridRenderer;
     private NearBodyRenderer? nearBodyRenderer;
     private MoonDiscRenderer? moonDiscRenderer;
@@ -306,6 +308,11 @@ public sealed class AstraTerraModSystem : ModSystem
         skyDiscEngraveClient = new SkyDiscEngraveClient(api);
         skyDiscEngraveClient.Register();
 
+        sextantSightController = new SextantSightController(api);
+        sextantViewRenderer = new SextantViewRenderer(api);
+        api.Event.RegisterRenderer(sextantViewRenderer, EnumRenderStage.Opaque, "AstraTerraSextantLens");
+        api.Event.RegisterRenderer(new MeasuredRenderer(sextantViewRenderer, "AstraTerraSextantCapture"), EnumRenderStage.AfterBlit, "AstraTerraSextantCapture");
+        api.Event.RegisterRenderer(new MeasuredRenderer(sextantViewRenderer, "AstraTerraSextantView"), EnumRenderStage.Ortho, "AstraTerraSextantView");
         sextantReadingRenderer = new SextantReadingRenderer(api, config, catalog, planets, comets, constellationBookClient, nearBodies);
         api.Event.RegisterRenderer(new MeasuredRenderer(sextantReadingRenderer, "AstraTerraSextantMatrixCapture"), EnumRenderStage.Opaque, "AstraTerraSextantMatrixCapture");
         api.Event.RegisterRenderer(new MeasuredRenderer(sextantReadingRenderer, "AstraTerraSextantReading"), EnumRenderStage.Ortho, "AstraTerraSextantReading");
@@ -525,6 +532,7 @@ public sealed class AstraTerraModSystem : ModSystem
         serverNearBodyLightInstaller?.Dispose();
         VanillaCalendarHooks.Reset();
         telescopeScopeController?.Stop();
+        sextantSightController?.Stop();
         skyLyingController?.Stop();
         AstrolabeReadingState.Reset();
         AstrolabeCalibrationState.Reset();
@@ -540,6 +548,7 @@ public sealed class AstraTerraModSystem : ModSystem
         SkyStarSunMoonRenderer.Reset();
         skyDiscFaceHud?.TryClose();
         skyCoordinateGridRenderer?.Dispose();
+        sextantViewRenderer?.Dispose();
         nearBodyRenderer?.Dispose();
         moonDiscRenderer?.Dispose();
         if (constellationOverlayRenderer is not null)
@@ -591,6 +600,14 @@ public sealed class AstraTerraModSystem : ModSystem
         if (TelescopeScopeState.IsScoped)
         {
             TelescopeScopeState.ScrollZoom(args.DeltaYInt > 0 ? 1 : -1);
+            args.SetHandled(true);
+            return;
+        }
+
+        // The drum is the sextant's fine adjustment: turning it up opens the arm.
+        if (SextantReadingState.IsSighting)
+        {
+            SextantReadingState.MoveArm(SextantReadingState.Sight.TurnDrum(args.DeltaYInt > 0 ? 1 : -1));
             args.SetHandled(true);
             return;
         }

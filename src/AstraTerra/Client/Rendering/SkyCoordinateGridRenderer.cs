@@ -64,7 +64,7 @@ public sealed class SkyCoordinateGridRenderer : IRenderer
     {
         var mode = SkyGridDisplayPolicy.Resolve(
             config.GetSkyGridMode(),
-            IsReadingSextant(),
+            SextantReadingState.IsSighting,
             SextantReadingState.GridMode);
         if (mode == SkyGridMode.None)
         {
@@ -196,17 +196,6 @@ public sealed class SkyCoordinateGridRenderer : IRenderer
     // Shared with the star pass so the lines, the grid and the sighting reticle appear exactly where
     // the stars themselves do -- under a tree or in a doorway, but not underground.
     private bool HasOpenSkyAbovePlayer() => SkyExposure.CanSeeSky(api);
-
-    private bool IsReadingSextant()
-    {
-        var stack = api.World.Player.InventoryManager.ActiveHotbarSlot?.Itemstack;
-        var code = stack?.Collectible?.Code;
-        var isActiveHeldSextant = string.Equals(code?.Domain, "astraterra", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(code?.Path, "sextant", StringComparison.OrdinalIgnoreCase);
-
-        return isActiveHeldSextant
-            && (SextantReadingState.IsReading || api.World.Player.Entity.Controls.RightMouseDown);
-    }
 
     private void DisposeMesh()
     {

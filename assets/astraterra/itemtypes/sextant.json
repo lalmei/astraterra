@@ -1,7 +1,21 @@
 {
   "code": "sextant",
   "class": "AstraTerra.Items.ItemSextant",
-  "shape": { "base": "game:item/tool/plumbandsquare" },
+  "attributes": {
+    "displaycaseable": true,
+    "shelvable": true
+  },
+  "shape": { "base": "item/sextant" },
+  "textures": {
+    "metal": { "base": "game:block/metal/ingot/brass" },
+    "silver": { "base": "game:block/metal/ingot/silver" },
+    "dark": { "base": "game:block/metal/ingot/blackbronze" },
+    "wood": { "base": "game:block/wood/debarked/mahogany" },
+    "glass": { "base": "game:item/resource/ungraded/clearquartz" },
+    "red": { "base": "game:item/resource/ungraded/cinnabar" },
+    "green": { "base": "game:item/resource/ungraded/olivine" },
+    "smoke": { "base": "game:item/resource/ungraded/smokyquartz" }
+  },
   "maxstacksize": 1,
   "creativeinventory": {
     "general": ["*"],
@@ -12,27 +26,23 @@
   "materialDensity": 900,
   "heldPriorityInteract": true,
   "heldTpHitAnimation": "breaktool",
-  "fpHandTransform": {
-    "translation": { "x": -0.15, "y": -0.12, "z": 0 },
-    "rotation": { "x": 4, "y": 90, "z": -30 },
-    "origin": { "x": 0.5, "y": 0.2, "z": 0.5 },
-    "scale": 2
-  },
   "guiTransform": {
+    "rotate": false,
     "translation": { "x": 0, "y": 0, "z": 0 },
-    "rotation": { "x": -26, "y": -27, "z": 90 },
-    "origin": { "x": 0.43, "y": 0.38, "z": 0.6 },
-    "scale": 3
+    "rotation": { "x": -15, "y": -25, "z": 180 },
+    "origin": { "x": 0.525, "y": 0.49, "z": 0.54 },
+    "scale": 2.1
   },
   "tpHandTransform": {
-    "translation": { "x": -0.9, "y": -0.6, "z": -0.55 },
-    "rotation": { "x": 1, "y": 0, "z": -40 },
-    "scale": 0.76
+    "translation": { "x": -0.926, "y": -0.782, "z": -0.679 },
+    "rotation": { "x": -1, "y": 177.8, "z": 47.1 },
+    "origin": { "x": 0.5, "y": 0.5, "z": 0.5 },
+    "scale": 0.62
   },
   "groundTransform": {
     "translation": { "x": 0, "y": 0, "z": 0 },
-    "rotation": { "x": 90, "y": 0, "z": 0 },
-    "origin": { "x": 0.5, "y": 0.5, "z": 0.56 },
-    "scale": 3.6
+    "rotation": { "x": -90, "y": 0, "z": 0 },
+    "origin": { "x": 0.5, "y": 0.5, "z": 0.5 },
+    "scale": 3
   }
 }

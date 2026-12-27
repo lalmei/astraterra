@@ -21,12 +21,12 @@ public static class TelescopeZoomHooks
 
     public static float AdjustFov(float fov)
     {
-        return TelescopeScopeState.IsScoped ? fov * TelescopeScopeState.GetFovMultiplier() : fov;
+        return fov * (TelescopeScopeState.IsScoped ? TelescopeScopeState.GetFovMultiplier() : SextantReadingState.FieldMultiplier);
     }
 
     public static EnumCameraMode AdjustCameraMode(EnumCameraMode mode)
     {
-        if (TelescopeScopeState.IsScoped)
+        if (TelescopeScopeState.IsScoped || SextantReadingState.IsSighting)
         {
             previousMode ??= mode;
             return EnumCameraMode.FirstPerson;

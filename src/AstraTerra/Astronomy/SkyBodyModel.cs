@@ -46,6 +46,10 @@ public static class SkyBodyModel
     public static double GetCameraAltitudeDeg(double pitchRadians)
         => 180.0 - (pitchRadians * 180.0 / Math.PI);
 
+    /// <summary>The pitch that points the camera at this altitude.</summary>
+    public static double GetCameraPitchRadians(double altitudeDeg)
+        => (180.0 - altitudeDeg) * Math.PI / 180.0;
+
     /// <summary>
     /// Converts a world-space sky direction into a sighting. Vintage Story's sun and moon vectors
     /// live in this space, so they can be passed in directly.

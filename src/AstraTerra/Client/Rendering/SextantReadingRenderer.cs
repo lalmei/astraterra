@@ -92,8 +92,15 @@ public sealed class SextantReadingRenderer : IRenderer
 
     public void OnMouseDown(MouseEvent args)
     {
-        if (!IsReadingSextant() || args.Button != EnumMouseButton.Middle)
+        if (!SextantReadingState.IsSighting || args.Button != EnumMouseButton.Middle)
         {
+            return;
+        }
+
+        if (api.World.Player.Entity.Controls.CtrlKey)
+        {
+            api.ShowChatMessage($"Sextant shade: {FormatShade(SextantReadingState.CycleShade())}");
+            args.Handled = true;
             return;
         }
 
@@ -111,7 +118,7 @@ public sealed class SextantReadingRenderer : IRenderer
             return;
         }
 
-        if (stage != EnumRenderStage.Ortho || !IsReadingSextant())
+        if (stage != EnumRenderStage.Ortho || !SextantReadingState.IsSighting)
         {
             return;
         }
@@ -141,14 +148,33 @@ public sealed class SextantReadingRenderer : IRenderer
             return null;
         }
 
-        var target = FindTargetBody(CollectSightableBodies());
+        var sight = SextantReadingState.Sight;
+        var arm = $"Arm {InstrumentResolution.Format(sight.ArmDeg, HeldInstrumentResolutionDeg())}";
+        if (HorizonLineOffsetPixels() is not { } horizonOffset)
+        {
+            status = $"{arm} — bring the horizon into view";
+            return null;
+        }
+
+        var target = FindTargetBody(CollectSightableBodies(), horizonOffset);
         if (target is null)
         {
-            status = CanSightStars()
-                ? "Sextant: align with a star, the sun, or the moon"
+            var bodies = CanSightStars()
+                ? "a star, the sun, or the moon"
                 : nearBodies.Bodies.Count > 0
-                    ? "Sextant: align with the sun, the moon, or a body overhead"
-                    : "Sextant: align with the sun or the moon";
+                    ? "the sun, the moon, or a body overhead"
+                    : "the sun or the moon";
+            status = $"{arm} — bring {bodies} down to the line";
+            return null;
+        }
+
+        // Nothing is read until the body touches the horizon. Once it does, the angle is the body's
+        // own rather than the arm's, so a steady hand is never what a fixed star appears to move by.
+        if (!sight.IsInContact(target.AltitudeDeg))
+        {
+            status = sight.GapDeg(target.AltitudeDeg) > 0
+                ? $"{arm} — {target.DisplayName} is above the line, open the arm"
+                : $"{arm} — {target.DisplayName} is below the line, close the arm";
             return null;
         }
 
@@ -399,10 +425,24 @@ public sealed class SextantReadingRenderer : IRenderer
         => catalog is not null
             && (SkyStarSunMoonRenderer.ForceDaylightStars || 1.0 - api.World.Calendar.DayLightStrength > 0.02);
 
-    private SightedBody? FindTargetBody(IEnumerable<SightedBody> bodies)
+    /// <summary>
+    /// How far below the middle of the eyepiece the horizon stands, or null when it is outside it.
+    /// </summary>
+    private float? HorizonLineOffsetPixels()
+    {
+        var offset = SextantViewRenderer.HorizonOffsetPixels(
+            SkyBodyModel.GetCameraAltitudeDeg(api.World.Player.Entity.Pos.Pitch),
+            cachedProjectionMatrix![5],
+            api.Render.FrameHeight);
+        var radius = new SextantEyepiece(api.Render.FrameWidth, api.Render.FrameHeight).Radius;
+        return Math.Abs(offset) < radius * 0.9f ? offset : null;
+    }
+
+    /// <summary>The body whose reflection stands nearest where the horizon crosses the middle of the glass.</summary>
+    private SightedBody? FindTargetBody(IEnumerable<SightedBody> bodies, float horizonOffsetPixels)
     {
         var centerX = api.Render.FrameWidth / 2f;
-        var centerY = api.Render.FrameHeight / 2f;
+        var centerY = (api.Render.FrameHeight / 2f) + horizonOffsetPixels;
         var pixelsPerDegree = SightingTargetPolicy.PixelsPerDegree(
             cachedProjectionMatrix![5],
             api.Render.FrameHeight);
@@ -433,16 +473,6 @@ public sealed class SextantReadingRenderer : IRenderer
         return best;
     }
 
-    private bool IsReadingSextant()
-    {
-        if (!IsActiveHeldSextant())
-        {
-            return false;
-        }
-
-        return SextantReadingState.IsReading || api.World.Player.Entity.Controls.RightMouseDown;
-    }
-
     /// <summary>
     /// How finely the instrument being sighted through reads. Every consumer downstream — record
     /// truncation, detection thresholds, match tolerance, provenance — already takes this from the
@@ -451,13 +481,14 @@ public sealed class SextantReadingRenderer : IRenderer
     private double HeldInstrumentResolutionDeg()
         => InstrumentResolution.OfInstrument(api.World.Player.InventoryManager.ActiveHotbarSlot?.Itemstack);
 
-    private bool IsActiveHeldSextant()
-    {
-        var stack = api.World.Player.InventoryManager.ActiveHotbarSlot?.Itemstack;
-        var code = stack?.Collectible?.Code;
-        return string.Equals(code?.Domain, "astraterra", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(code?.Path, "sextant", StringComparison.OrdinalIgnoreCase);
-    }
+    private static string FormatShade(SextantShade shade)
+        => shade switch
+        {
+            SextantShade.Red => "red glass",
+            SextantShade.Green => "green glass",
+            SextantShade.Smoke => "smoked glass, for the sun",
+            _ => "none"
+        };
 
     private static string FormatGridMode(SkyGridMode mode)
         => mode switch
@@ -504,6 +535,12 @@ public sealed class SextantReadingRenderer : IRenderer
 
     private void CacheCameraMatrices()
     {
+        // Bodies are measured in the mirror, so a frame looking straight ahead has nothing to say.
+        if (!SextantReadingState.ShowsMirror)
+        {
+            return;
+        }
+
         var view = api.Render.CameraMatrixOriginf;
         var projection = api.Render.CurrentProjectionMatrix;
         if (view is null || view.Length < 16 || projection is null || projection.Length < 16)

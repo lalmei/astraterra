@@ -764,7 +764,8 @@ public static class SkyStarSunMoonRenderer
         var discFigure = ReadDiscFigureCached(SkyDiscHeld.Find(api.World.Player));
         var scoped = TelescopeScopeState.IsScoped;
         var fovMultiplier = scoped ? TelescopeScopeState.GetFovMultiplier() : 1.0f;
-        var starAngularScale = StarBillboardSizing.CalculateStarAngularScale(scoped, fovMultiplier);
+        var starAngularScale = StarBillboardSizing.CalculateStarAngularScale(scoped, fovMultiplier)
+            * SextantReadingState.FieldMultiplier;
         IReadOnlyList<SkyConstellationLine> constellationLines = Array.Empty<SkyConstellationLine>();
         if (journal is not null || discFigure is not null)
         {
@@ -932,9 +933,11 @@ public static class SkyStarSunMoonRenderer
         // so a line keeps its thickness against the stars it joins at any magnification.
         var fovMultiplier = useTelescopeSprites ? TelescopeScopeState.GetFovMultiplier() : 1.0f;
         var naturalDarkness = 1.0 - daylight;
-        var brightStarAngularScale = StarBillboardSizing.CalculateBrightStarAngularScale(useTelescopeSprites, fovMultiplier);
-        var faintStarAngularScale = StarBillboardSizing.CalculateFaintStarAngularScale(useTelescopeSprites, fovMultiplier);
-        var planetAngularScale = StarBillboardSizing.CalculatePlanetAngularScale(useTelescopeSprites, fovMultiplier);
+        // The sextant's low-power scope keeps the naked-eye sprites, so it only needs their size held.
+        var sextantField = SextantReadingState.FieldMultiplier;
+        var brightStarAngularScale = sextantField * StarBillboardSizing.CalculateBrightStarAngularScale(useTelescopeSprites, fovMultiplier);
+        var faintStarAngularScale = sextantField * StarBillboardSizing.CalculateFaintStarAngularScale(useTelescopeSprites, fovMultiplier);
+        var planetAngularScale = sextantField * StarBillboardSizing.CalculatePlanetAngularScale(useTelescopeSprites, fovMultiplier);
         var drawnCount = 0;
         var smallestDrawnSize = double.MaxValue;
         var largestDrawnSize = 0.0;
