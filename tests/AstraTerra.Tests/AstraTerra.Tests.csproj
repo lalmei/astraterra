@@ -27,5 +27,9 @@
       <HintPath>$(VintageStoryPath)/Lib/OpenTK.Mathematics.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <Reference Include="protobuf-net">
+      <HintPath>$(VintageStoryPath)/Lib/protobuf-net.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 </Project>

@@ -23,13 +23,20 @@ public sealed class LongitudeAwareSunConfigPacket
     /// Whether this server lets a generated world run on its own axial tilt rather than Earth's.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Carried on the same packet as the longitude term because it is the same kind of setting and
     /// reaches the same wrapper: both change where the sun is, so both are the server's to decide
     /// and neither may differ between a server and its clients. A client that tipped its own world
     /// while the server did not would have summer in a different month from the crops it is
     /// growing.
+    /// </para>
+    /// <para>
+    /// Required, so it is always written. protobuf-net leaves out a field that holds its type's
+    /// default, and a client decoding the packet starts from this initialiser: without it, a
+    /// server's false never arrived and its clients kept tilting the world.
+    /// </para>
     /// </remarks>
-    [ProtoMember(2)]
+    [ProtoMember(2, IsRequired = true)]
     public bool WorldTiltEnabled = true;
 
     /// <summary>
