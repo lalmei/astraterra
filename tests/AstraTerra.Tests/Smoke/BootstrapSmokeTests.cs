@@ -411,7 +411,7 @@ public sealed class BootstrapSmokeTests
 
         Assert.Contains("BeginSubCommand(\"moon\")", commands, StringComparison.Ordinal);
         Assert.Contains("pixel|photo|vanilla", commands, StringComparison.Ordinal);
-        Assert.Contains("Usage: .stars moon pixel|photo|vanilla", commands, StringComparison.Ordinal);
+        Assert.Contains("AstraLang.Get(\"cmd-usage\", \".stars moon pixel|photo|vanilla\")", commands, StringComparison.Ordinal);
     }
 
     [Fact]

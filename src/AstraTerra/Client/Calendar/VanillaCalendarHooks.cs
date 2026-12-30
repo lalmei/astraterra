@@ -1,6 +1,7 @@
 using AstraTerra.Astronomy;
 using AstraTerra.Config;
 using Vintagestory.API.Client;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Calendar;
 
@@ -88,10 +89,10 @@ public static class VanillaCalendarHooks
 
         if (!CalendarDisplayParser.ShowsHour(display))
         {
-            return "unreckoned";
+            return AstraLang.Get("calendar-unreckoned");
         }
 
         var (hour, minute) = GetDisplayedClockParts(hourOfDay);
-        return $"unreckoned, {hour:00}:{minute:00}";
+        return AstraLang.Get("calendar-unreckoned-hour", hour, minute);
     }
 }

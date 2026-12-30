@@ -3,6 +3,7 @@ using AstraTerra.Constellations;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Server;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Commands;
 
@@ -27,33 +28,40 @@ public sealed class StarsServerCommands
     {
         this.api = api;
         api.ChatCommands.Create("stars")
-            .WithDescription("Inspect AstraTerra status.")
+            .WithDescription(AstraLang.Get("srv-stars-desc"))
             .RequiresPrivilege(Privilege.chat)
-            .HandleWith(_ => TextCommandResult.Success("AstraTerra commands: /stars debug, /stars goto-lat degrees, /stars give-catalog, /stars give-zodiac. Client journal commands are available as .stars list, .stars info, .stars build, .stars connect, .stars name, .stars select, .stars delete, and .stars daylight-stars."))
+            .HandleWith(args => Answer(args, () => AstraLang.Get("srv-stars-help")))
             .BeginSubCommand("debug")
-                .HandleWith(_ => TextCommandResult.Success(DebugStatus()))
+                .HandleWith(args => Answer(args, DebugStatus))
             .EndSubCommand()
             .BeginSubCommand("goto-lat")
                 .RequiresPrivilege(Privilege.tp)
                 .RequiresPlayer()
                 .WithArgs(api.ChatCommands.Parsers.Word("degrees"))
-                .HandleWith(args => TextCommandResult.Success(GotoLatitude(args)))
+                .HandleWith(args => Answer(args, () => GotoLatitude(args)))
             .EndSubCommand()
             .BeginSubCommand("give-catalog")
                 .RequiresPrivilege(Privilege.give)
                 .RequiresPlayer()
-                .HandleWith(args => TextCommandResult.Success(GiveCatalog(args)))
+                .HandleWith(args => Answer(args, () => GiveCatalog(args)))
             .EndSubCommand()
             .BeginSubCommand("give-zodiac")
                 .RequiresPrivilege(Privilege.give)
                 .RequiresPlayer()
-                .HandleWith(args => TextCommandResult.Success(GiveZodiac(args)))
+                .HandleWith(args => Answer(args, () => GiveZodiac(args)))
             .EndSubCommand()
             .BeginSubCommand("give-wanderers")
                 .RequiresPrivilege(Privilege.give)
                 .RequiresPlayer()
-                .HandleWith(args => TextCommandResult.Success(GivePlanetCatalog(args)))
+                .HandleWith(args => Answer(args, () => GivePlanetCatalog(args)))
             .EndSubCommand();
+    }
+
+    /// <summary>Builds a command's answer in the language of whoever typed it.</summary>
+    private static TextCommandResult Answer(TextCommandCallingArgs args, Func<string> answer)
+    {
+        using var language = AstraLang.For(args.LanguageCode);
+        return TextCommandResult.Success(answer());
     }
 
     private string DebugStatus()
@@ -61,29 +69,29 @@ public sealed class StarsServerCommands
         var catalog = catalogProvider();
         if (catalog is null)
         {
-            return "AstraTerra astronomy catalog is not loaded on this side yet. Check client-main.log for asset loading errors.";
+            return AstraLang.Get("srv-debug-not-loaded");
         }
 
-        return $"AstraTerra astronomy catalog loaded: stars={catalog.Stars.Count}; guideGroups={catalog.GuideGroups.Count}; skyCultures={catalog.SkyCultures.Count}.";
+        return AstraLang.Get("srv-debug-loaded", catalog.Stars.Count, catalog.GuideGroups.Count, catalog.SkyCultures.Count);
     }
 
     private string GotoLatitude(TextCommandCallingArgs args)
     {
         if (api is null)
         {
-            return "AstraTerra server command is not initialized.";
+            return AstraLang.Get("srv-not-ready");
         }
 
         if (!double.TryParse(args[0]?.ToString(), out var targetLatitudeDeg))
         {
-            return "Usage: /stars goto-lat degrees. Example: /stars goto-lat 45";
+            return AstraLang.Get("srv-goto-usage");
         }
 
         targetLatitudeDeg = Math.Clamp(targetLatitudeDeg, -90.0, 90.0);
         var latitudeProvider = api.World.Calendar.OnGetLatitude;
         if (latitudeProvider is null)
         {
-            return "Cannot locate latitude: this world did not expose a Vintage Story latitude mapping.";
+            return AstraLang.Get("srv-goto-no-latitude");
         }
 
         var player = args.Caller.Player;
@@ -101,7 +109,7 @@ public sealed class StarsServerCommands
         player.Entity.TeleportToDouble(targetX, targetY, targetZ, () => { });
 
         var actualLatitude = LatitudeMapper.MapClimateLatitude(latitudeProvider(targetZ));
-        return $"Teleporting to latitude {actualLatitude:0.###} near target {targetLatitudeDeg:0.###}: x={targetX:0}; y={targetY:0}; z={targetZ:0}.";
+        return AstraLang.Get("srv-goto-done", actualLatitude, targetLatitudeDeg, targetX, targetY, targetZ);
     }
 
     private string GiveCatalog(TextCommandCallingArgs args)
@@ -124,13 +132,13 @@ public sealed class StarsServerCommands
     {
         if (api is null)
         {
-            return "AstraTerra server command is not initialized.";
+            return AstraLang.Get("srv-not-ready");
         }
 
         var planets = planetProvider();
         if (planets is null)
         {
-            return $"Cannot create {ConstellationBookService.PlanetCatalogTitle}: the planet catalog is not loaded.";
+            return AstraLang.Get("srv-give-no-planets", ConstellationBookService.PlanetCatalogTitle);
         }
 
         ItemStack stack;
@@ -140,16 +148,16 @@ public sealed class StarsServerCommands
         }
         catch (Exception exception)
         {
-            return $"Cannot create {ConstellationBookService.PlanetCatalogTitle}: {exception.Message}";
+            return AstraLang.Get("srv-give-failed", ConstellationBookService.PlanetCatalogTitle, exception.Message);
         }
 
         var named = ConstellationBookService.ReadPlanetJournalOrEmpty(stack).Planets.Count;
         if (!args.Caller.Player.InventoryManager.TryGiveItemstack(stack, true))
         {
-            return $"Could not give {ConstellationBookService.PlanetCatalogTitle}: clear one inventory slot and try again.";
+            return AstraLang.Get("srv-give-no-room", ConstellationBookService.PlanetCatalogTitle);
         }
 
-        return $"Gave {ConstellationBookService.PlanetCatalogTitle} naming {named} planets. Hold it in either hand and the sextant and astrolabe will use those names.";
+        return AstraLang.Get("srv-give-planets-done", ConstellationBookService.PlanetCatalogTitle, named);
     }
 
     private string GivePreparedBook(
@@ -159,13 +167,13 @@ public sealed class StarsServerCommands
     {
         if (api is null)
         {
-            return "AstraTerra server command is not initialized.";
+            return AstraLang.Get("srv-not-ready");
         }
 
         var catalog = catalogProvider();
         if (catalog is null)
         {
-            return $"Cannot create {bookTitle}: the astronomy catalog is not loaded.";
+            return AstraLang.Get("srv-give-no-catalog", bookTitle);
         }
 
         ItemStack stack;
@@ -175,15 +183,15 @@ public sealed class StarsServerCommands
         }
         catch (Exception exception)
         {
-            return $"Cannot create {bookTitle}: {exception.Message}";
+            return AstraLang.Get("srv-give-failed", bookTitle, exception.Message);
         }
 
         var constellationCount = ConstellationBookService.ReadJournalOrEmpty(stack).Constellations.Count;
         if (!args.Caller.Player.InventoryManager.TryGiveItemstack(stack, true))
         {
-            return $"Could not give {bookTitle}: clear one inventory slot and try again.";
+            return AstraLang.Get("srv-give-no-room", bookTitle);
         }
 
-        return $"Gave {bookTitle} with {constellationCount} constellations. Hold it in either hand to test the sky overlay and astrolabe.";
+        return AstraLang.Get("srv-give-book-done", bookTitle, constellationCount);
     }
 }

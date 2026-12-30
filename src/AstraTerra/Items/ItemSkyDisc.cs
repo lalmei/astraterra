@@ -7,6 +7,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Items;
 
@@ -318,7 +319,7 @@ public sealed class ItemSkyDisc : Item, IContainedMeshSource
         }
 
         SkyDiscReadingState.ReportMark(
-            $"The sun crosses at {SolarBandPolicy.Notch(sighting.Crossing.AzimuthDeg, SolarBandStore.NotchOf(slot.Itemstack)):0.#}° — hold the disc up to scratch it.");
+            AstraLang.Get("disc-sun-crosses", SolarBandPolicy.Notch(sighting.Crossing.AzimuthDeg, SolarBandStore.NotchOf(slot.Itemstack))));
     }
 
     /// <summary>
@@ -335,7 +336,7 @@ public sealed class ItemSkyDisc : Item, IContainedMeshSource
         var isLocal = LocalObservationGate.IsLocalPlayerInteraction(byEntity);
         if (!SkyExposure.CanSeeSky(world.BlockAccessor, byEntity))
         {
-            Report(isLocal, "No horizon from in here.");
+            Report(isLocal, AstraLang.Get("disc-no-horizon"));
             return null;
         }
 
@@ -354,7 +355,7 @@ public sealed class ItemSkyDisc : Item, IContainedMeshSource
 
         if (crossing is null)
         {
-            Report(isLocal, "The sun is nowhere near the horizon. Come back at sunrise or sunset.");
+            Report(isLocal, AstraLang.Get("disc-sun-not-low"));
             return null;
         }
 

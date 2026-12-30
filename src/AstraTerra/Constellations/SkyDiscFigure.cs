@@ -1,5 +1,6 @@
 using AstraTerra.Observation;
 using Vintagestory.API.Common;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Constellations;
 
@@ -49,7 +50,7 @@ public sealed record SkyDiscEngraveResult(SkyDiscEngraveOutcome Outcome, string 
 public sealed class SkyDiscFigure
 {
     /// <summary>What a disc says when a line would start a second figure.</summary>
-    public const string NoRoomMessage = "The disc only has room for one constellation.";
+    public static string NoRoomMessage => AstraLang.Get("disc-figure-no-room");
 
     private readonly List<ConstellationEdge> edges;
     private long nextEdgeOrder;
@@ -92,14 +93,14 @@ public sealed class SkyDiscFigure
         {
             return new SkyDiscEngraveResult(
                 SkyDiscEngraveOutcome.NotEngravable,
-                "This disc will not hold a figure.");
+                AstraLang.Get("disc-figure-not-engravable"));
         }
 
         if (!workable)
         {
             return new SkyDiscEngraveResult(
                 SkyDiscEngraveOutcome.TooHard,
-                "The clay is fired hard. A figure goes into it before it is baked, not after.");
+                AstraLang.Get("disc-figure-fired"));
         }
 
         if (!hasScribingTool)
@@ -113,14 +114,14 @@ public sealed class SkyDiscFigure
         {
             return new SkyDiscEngraveResult(
                 SkyDiscEngraveOutcome.SameStar,
-                "A line runs between two stars.");
+                AstraLang.Get("disc-figure-same-star"));
         }
 
         if (edges.Any(edge => edge.Matches(startHip, endHip)))
         {
             return new SkyDiscEngraveResult(
                 SkyDiscEngraveOutcome.AlreadyThere,
-                "That line is already on the disc.");
+                AstraLang.Get("disc-figure-already"));
         }
 
         // The figure is what is already joined up. A line that touches none of it is a second one.
@@ -133,8 +134,8 @@ public sealed class SkyDiscFigure
         return new SkyDiscEngraveResult(
             SkyDiscEngraveOutcome.Engraved,
             edges.Count == 1
-                ? "The first line of a figure goes into the disc."
-                : "Another line joins the figure on the disc.");
+                ? AstraLang.Get("disc-figure-first-line")
+                : AstraLang.Get("disc-figure-another-line"));
     }
 
     /// <summary>Takes a line off again, for a figure that went wrong.</summary>

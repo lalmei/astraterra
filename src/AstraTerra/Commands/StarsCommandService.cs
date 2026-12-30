@@ -1,5 +1,6 @@
 using AstraTerra.Astronomy;
 using AstraTerra.Constellations;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Commands;
 
@@ -54,7 +55,7 @@ public sealed class StarsCommandService
     {
         if (journal.Constellations.Count == 0)
         {
-            return "No saved constellations.";
+            return AstraLang.Get("cmd-list-empty");
         }
 
         return string.Join(Environment.NewLine, journal.Constellations.Select(record => StarsDebugFormatter.FormatDisplayName(record.Name, record.Id)));
@@ -65,27 +66,28 @@ public sealed class StarsCommandService
         var record = Resolve(target);
         if (record is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         var season = DescribeSeason(record);
         var parts = new List<string>
         {
             StarsDebugFormatter.FormatDisplayName(record.Name, record.Id),
-            $"stars={CountStars(record)}",
-            $"segments={record.Edges.Count}"
+            AstraLang.Get("constellation-stats", CountStars(record), record.Edges.Count)
         };
 
         if (season is not null)
         {
-            parts.Add($"window={season.MonthWindow}");
-            parts.Add($"season={season.SeasonSummary}");
-            parts.Add($"state={season.State}");
+            parts.Add(AstraLang.Get(
+                "info-window",
+                string.Join("-", season.MonthWindow.Split('-').Select(month => AstraLang.Get("month-" + month.ToLowerInvariant())))));
+            parts.Add(AstraLang.Get("info-season", AstraLang.Get("season-" + season.SeasonSummary)));
+            parts.Add(AstraLang.Get("info-state", StateWord(season.State)));
         }
 
         if (!string.IsNullOrWhiteSpace(record.DiscoveredBy))
         {
-            parts.Add($"drawn by {record.DiscoveredBy.Trim()}");
+            parts.Add(AstraLang.Get("constellation-drawn-by", record.DiscoveredBy.Trim()));
         }
 
         return string.Join("; ", parts);
@@ -96,12 +98,12 @@ public sealed class StarsCommandService
         var record = Resolve(target);
         if (record is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         Replace(record with { Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim() });
         onChanged?.Invoke();
-        return $"Named constellation #{record.Id}.";
+        return AstraLang.Get("constellation-named", record.Id);
     }
 
     public string Delete(string target)
@@ -109,7 +111,7 @@ public sealed class StarsCommandService
         var record = Resolve(target);
         if (record is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         journal.Remove(record.Id);
@@ -119,7 +121,7 @@ public sealed class StarsCommandService
         }
 
         onChanged?.Invoke();
-        return $"Deleted constellation #{record.Id}.";
+        return AstraLang.Get("constellation-deleted", record.Id);
     }
 
     public string Select(string target)
@@ -127,43 +129,58 @@ public sealed class StarsCommandService
         var record = Resolve(target);
         if (record is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         selectedId = record.Id;
         onChanged?.Invoke();
-        return $"Selected constellation #{record.Id}.";
+        return AstraLang.Get("constellation-selected", record.Id);
     }
 
     public string Connect(string firstHipId, string secondHipId)
     {
         if (!int.TryParse(firstHipId, out var first) || !int.TryParse(secondHipId, out var second))
         {
-            return "Guide star HIP IDs must be whole numbers.";
+            return AstraLang.Get("constellation-hip-whole");
         }
 
         if (first == second)
         {
-            return "A constellation segment needs two different stars.";
+            return AstraLang.Get("constellation-two-stars");
         }
 
         var record = journal.AddEdgeAndMerge(first, second);
         selectedId = record.Id;
         onChanged?.Invoke();
-        return $"Connected stars {first} and {second} in constellation #{record.Id}.";
+        return AstraLang.Get("constellation-connected", first, second, record.Id);
     }
+
+    /// <summary>The season service's English motion word, in the reader's language.</summary>
+    private static string StateWord(string state)
+        => state switch
+        {
+            "below horizon" => AstraLang.Get("motion-below"),
+            "culminating" => AstraLang.Get("motion-culminating"),
+            "rising" => AstraLang.Get("motion-rising"),
+            "setting" => AstraLang.Get("motion-setting"),
+            _ => state
+        };
+
+    /// <summary>Whether the last <see cref="Build"/> call added a constellation.</summary>
+    public bool LastBuildSucceeded { get; private set; }
 
     public string Build(string target)
     {
+        LastBuildSucceeded = false;
         target = target.Trim();
         if (string.IsNullOrWhiteSpace(target))
         {
-            return "Usage: .stars build <iau|name|culture:id>. Examples: .stars build Ori, .stars build Orion, .stars build modern_iau:UMa.";
+            return AstraLang.Get("cmd-build-usage");
         }
 
         if (catalog is null)
         {
-            return "Cannot build authored constellations: star catalog is not loaded.";
+            return AstraLang.Get("cmd-build-no-catalog");
         }
 
         var template = ResolveAuthoredConstellation(target);
@@ -175,7 +192,7 @@ public sealed class StarsCommandService
             : null;
         if (template is null && group is null)
         {
-            return $"Authored constellation not found: {target}";
+            return AstraLang.Get("cmd-build-not-found", target);
         }
 
         var displayName = template?.DisplayName ?? group!.DisplayName;
@@ -183,7 +200,7 @@ public sealed class StarsCommandService
         var edges = GetAuthoredEdges(template, group);
         if (edges.Count == 0)
         {
-            return $"Authored constellation {displayName} needs at least two available stars.";
+            return AstraLang.Get("cmd-build-too-few", displayName);
         }
 
         var record = journal.AddEdgeAndMerge(edges[0].A, edges[0].B, drawnBy);
@@ -196,7 +213,8 @@ public sealed class StarsCommandService
         Replace(record);
         selectedId = record.Id;
         onChanged?.Invoke();
-        return $"Built {displayName} ({iauCode}) as constellation #{record.Id}: stars={CountStars(record)}; segments={record.Edges.Count}.";
+        LastBuildSucceeded = true;
+        return AstraLang.Get("cmd-build-done", displayName, iauCode, record.Id, CountStars(record), record.Edges.Count);
     }
 
     public string Debug()

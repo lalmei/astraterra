@@ -1,9 +1,10 @@
+using AstraTerra.Infrastructure;
 namespace AstraTerra.Commands;
 
 public static class StarsDebugFormatter
 {
     public static string FormatDisplayName(string? name, int id)
-        => string.IsNullOrWhiteSpace(name) ? $"Unnamed Constellation (#{id})" : $"{name} (#{id})";
+        => string.IsNullOrWhiteSpace(name) ? AstraLang.Get("constellation-unnamed", id) : $"{name} (#{id})";
 
     public static string FormatDebug(
         double latitudeDeg,

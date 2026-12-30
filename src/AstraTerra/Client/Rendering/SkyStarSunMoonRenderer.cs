@@ -11,6 +11,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.Client.NoObf;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -618,8 +619,8 @@ public static class SkyStarSunMoonRenderer
         forceDaylightStars = enabled;
         api?.Logger.Notification("AstraTerra daylight star override: enabled={0}", forceDaylightStars);
         return forceDaylightStars
-            ? "AstraTerra daylight star override enabled. Stars and constellation lines will render during daylight."
-            : "AstraTerra daylight star override disabled. Stars now follow normal daylight visibility.";
+            ? AstraLang.Get("daylight-stars-on")
+            : AstraLang.Get("daylight-stars-off");
     }
 
     public static bool ShouldRenderForDarkness(double naturalDarkness, bool forceDaylight)

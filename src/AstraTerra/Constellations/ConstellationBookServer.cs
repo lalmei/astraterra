@@ -3,6 +3,7 @@ using AstraTerra.Commands;
 using AstraTerra.Observation;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Constellations;
 
@@ -35,6 +36,8 @@ public sealed class ConstellationBookServer
             return;
         }
 
+        // Every message built below goes back to this player, in their language.
+        using var language = AstraLang.For(fromPlayer);
         var response = HandleMutation(fromPlayer, packet);
         channel.SendPacket(response, fromPlayer);
     }
@@ -49,7 +52,7 @@ public sealed class ConstellationBookServer
 
         if (!ConstellationBookService.PlayerHasInkAndQuill(player))
         {
-            return Error("Writing constellations requires ink and quill in your inventory.");
+            return Error(AstraLang.Get("book-needs-ink"));
         }
 
         if (ConstellationBookMutationActions.IsPlanetAction(packet.Action))
@@ -78,9 +81,7 @@ public sealed class ConstellationBookServer
                 titleForLog,
                 journalRead.JsonLength,
                 journalRead.Exception);
-            return Error(
-                "This constellation book's contents could not be read. "
-                + "The edit was refused to avoid overwriting them.");
+            return Error(AstraLang.Get("book-unreadable"));
         }
 
         var journal = journalRead.Journal ?? new ConstellationJournal();
@@ -112,7 +113,7 @@ public sealed class ConstellationBookServer
         }
         catch (Exception exception)
         {
-            return Error($"Could not update constellation book: {exception.Message}");
+            return Error(AstraLang.Get("book-update-failed", exception.Message));
         }
     }
 
@@ -131,7 +132,7 @@ public sealed class ConstellationBookServer
     {
         if (string.IsNullOrWhiteSpace(packet.PlanetId))
         {
-            return Error("No planet was selected.");
+            return Error(AstraLang.Get("book-no-planet"));
         }
 
         if (slot.Itemstack is not { } stack)
@@ -151,8 +152,8 @@ public sealed class ConstellationBookServer
                 {
                     Success = true,
                     Message = string.IsNullOrWhiteSpace(credited.DiscoveredBy)
-                        ? $"{journal.DisplayName(packet.PlanetId)} is no longer credited to anybody."
-                        : $"{journal.DisplayName(packet.PlanetId)} was found by {credited.DiscoveredBy}."
+                        ? AstraLang.Get("book-credit-cleared", journal.DisplayName(packet.PlanetId))
+                        : AstraLang.Get("book-planet-found-by", journal.DisplayName(packet.PlanetId), credited.DiscoveredBy)
                 };
             }
 
@@ -164,13 +165,13 @@ public sealed class ConstellationBookServer
             {
                 Success = true,
                 Message = string.IsNullOrWhiteSpace(record.Name)
-                    ? "Cleared the name of a wandering star."
-                    : $"Named a wandering star {record.Name}."
+                    ? AstraLang.Get("book-planet-name-cleared")
+                    : AstraLang.Get("book-planet-named", record.Name)
             };
         }
         catch (Exception exception)
         {
-            return Error($"Could not update the planet book: {exception.Message}");
+            return Error(AstraLang.Get("book-planet-update-failed", exception.Message));
         }
     }
 
@@ -200,7 +201,7 @@ public sealed class ConstellationBookServer
 
         if (!double.IsFinite(packet.AltitudeDeg) || !double.IsFinite(packet.AzimuthDeg))
         {
-            return Error("That sighting has no angle to write down.");
+            return Error(AstraLang.Get("book-sighting-no-angle"));
         }
 
         try
@@ -222,12 +223,12 @@ public sealed class ConstellationBookServer
             return new ConstellationBookResponsePacket
             {
                 Success = true,
-                Message = $"Sighting #{record.Id} written down: {record.Describe()}."
+                Message = AstraLang.Get("book-sighting-written", record.Id, record.Describe())
             };
         }
         catch (Exception exception)
         {
-            return Error($"Could not write the sighting down: {exception.Message}");
+            return Error(AstraLang.Get("book-sighting-failed", exception.Message));
         }
     }
 
@@ -248,12 +249,12 @@ public sealed class ConstellationBookServer
     {
         if (packet.RecordIds.Length == 0)
         {
-            return Error("Say which sightings the conclusion rests on.");
+            return Error(AstraLang.Get("book-claim-which"));
         }
 
         if (!Enum.IsDefined(typeof(SkyClass), packet.SkyClass) || (SkyClass)packet.SkyClass == SkyClass.Unclassified)
         {
-            return Error("Say what those sightings were: a fixed star, a wanderer, or a comet.");
+            return Error(AstraLang.Get("book-claim-what"));
         }
 
         try
@@ -281,9 +282,12 @@ public sealed class ConstellationBookServer
             return new ConstellationBookResponsePacket
             {
                 Success = true,
-                Message = $"Written down as {SightingClaim.Describe(claim.Class).ToLowerInvariant()}: "
-                          + $"{claim.DisplayName}, {claim.Provenance}."
-                          + (bound ? " Your instruments call it that from now on." : string.Empty),
+                Message = AstraLang.Get(
+                              "book-claim-written",
+                              SightingClaim.Describe(claim.Class).ToLowerInvariant(),
+                              claim.DisplayName,
+                              claim.Provenance)
+                          + (bound ? " " + AstraLang.Get("book-claim-bound") : string.Empty),
 
                 // Concluding that something is a wanderer is the moment the observer has earned the
                 // right to name it, so that is when the book asks. Naming stays optional: an
@@ -295,7 +299,7 @@ public sealed class ConstellationBookServer
         }
         catch (Exception exception)
         {
-            return Error($"Could not write the conclusion down: {exception.Message}");
+            return Error(AstraLang.Get("book-claim-failed", exception.Message));
         }
     }
 
@@ -319,7 +323,7 @@ public sealed class ConstellationBookServer
             case ConstellationBookMutationActions.Build:
                 return Build(journal, packet.Target, player.PlayerName);
             default:
-                return MutationResult.Failure("Unknown constellation book action.");
+                return MutationResult.Failure(AstraLang.Get("book-unknown-action"));
         }
     }
 
@@ -331,14 +335,14 @@ public sealed class ConstellationBookServer
     {
         if (startHip == endHip)
         {
-            return MutationResult.Failure("A constellation segment needs two different stars.");
+            return MutationResult.Failure(AstraLang.Get("constellation-two-stars"));
         }
 
         var createsNewConstellation = !journal.Constellations.Any(record =>
             record.Edges.Any(edge => edge.A == startHip || edge.A == endHip || edge.B == startHip || edge.B == endHip));
         var record = journal.AddEdgeAndMerge(startHip, endHip, drawnBy);
         return MutationResult.SuccessResult(
-            $"Connected stars {startHip} and {endHip} in constellation #{record.Id}.",
+            AstraLang.Get("constellation-connected", startHip, endHip, record.Id),
             createsNewConstellation ? record.Id : 0);
     }
 
@@ -347,11 +351,11 @@ public sealed class ConstellationBookServer
         var record = journal.Constellations.FirstOrDefault(record => record.Id == constellationId);
         if (record is null)
         {
-            return MutationResult.Failure($"Constellation not found: {constellationId}");
+            return MutationResult.Failure(AstraLang.Get("constellation-not-found", constellationId));
         }
 
         journal.Replace(record with { Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim() });
-        return MutationResult.SuccessResult($"Named constellation #{record.Id}.");
+        return MutationResult.SuccessResult(AstraLang.Get("constellation-named", record.Id));
     }
 
     /// <summary>
@@ -367,7 +371,7 @@ public sealed class ConstellationBookServer
         var record = journal.Constellations.FirstOrDefault(record => record.Id == constellationId);
         if (record is null)
         {
-            return MutationResult.Failure($"Constellation not found: {constellationId}");
+            return MutationResult.Failure(AstraLang.Get("constellation-not-found", constellationId));
         }
 
         var credit = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
@@ -375,8 +379,8 @@ public sealed class ConstellationBookServer
         var label = ConstellationBookService.FormatDisplayName(record);
         return MutationResult.SuccessResult(
             credit is null
-                ? $"{label} is no longer credited to anybody."
-                : $"{label} was drawn by {credit}.");
+                ? AstraLang.Get("book-credit-cleared", label)
+                : AstraLang.Get("book-constellation-drawn-by", label, credit));
     }
 
     private static MutationResult RemoveEdge(ConstellationJournal journal, int constellationId, int startHip, int endHip)
@@ -384,33 +388,33 @@ public sealed class ConstellationBookServer
         var record = journal.Constellations.FirstOrDefault(record => record.Id == constellationId);
         if (record is null)
         {
-            return MutationResult.Failure($"Constellation not found: {constellationId}");
+            return MutationResult.Failure(AstraLang.Get("constellation-not-found", constellationId));
         }
 
         if (!record.Edges.Any(edge => edge.Matches(startHip, endHip)))
         {
-            return MutationResult.Failure("Constellation segment not found.");
+            return MutationResult.Failure(AstraLang.Get("constellation-segment-not-found"));
         }
 
         journal.RemoveEdgeAndSplit(constellationId, startHip, endHip);
-        return MutationResult.SuccessResult($"Removed segment from constellation #{constellationId}.");
+        return MutationResult.SuccessResult(AstraLang.Get("constellation-segment-removed", constellationId));
     }
 
     private static MutationResult Delete(ConstellationJournal journal, int constellationId)
     {
         if (!journal.Remove(constellationId))
         {
-            return MutationResult.Failure($"Constellation not found: {constellationId}");
+            return MutationResult.Failure(AstraLang.Get("constellation-not-found", constellationId));
         }
 
-        return MutationResult.SuccessResult($"Deleted constellation #{constellationId}.");
+        return MutationResult.SuccessResult(AstraLang.Get("constellation-deleted", constellationId));
     }
 
     private MutationResult Build(ConstellationJournal journal, string target, string? drawnBy)
     {
         var service = new StarsCommandService(journal, catalog: catalogProvider(), drawnBy: drawnBy);
         var output = service.Build(target);
-        return output.StartsWith("Built ", StringComparison.Ordinal)
+        return service.LastBuildSucceeded
             ? MutationResult.SuccessResult(output)
             : MutationResult.Failure(output);
     }

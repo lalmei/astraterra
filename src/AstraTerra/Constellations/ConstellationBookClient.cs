@@ -2,6 +2,7 @@ using AstraTerra.Client.Hud;
 using AstraTerra.Observation;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Constellations;
 
@@ -52,7 +53,7 @@ public sealed class ConstellationBookClient
 
         if (!ConstellationBookService.PlayerHasInkAndQuill(player))
         {
-            message = "Writing constellations requires ink and quill in your inventory.";
+            message = AstraLang.Get("book-needs-ink");
             return false;
         }
 
@@ -210,7 +211,7 @@ public sealed class ConstellationBookClient
 
         if (channel?.Connected != true)
         {
-            api.ShowChatMessage("Constellation book network is not connected.");
+            api.ShowChatMessage(AstraLang.Get("book-network-down"));
             return;
         }
 

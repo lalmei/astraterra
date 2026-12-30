@@ -1,3 +1,4 @@
+using AstraTerra.Infrastructure;
 namespace AstraTerra.Client.Observation;
 
 public static class TelescopeObservationState
@@ -21,19 +22,19 @@ public static class TelescopeObservationState
     /// <summary>Short mode name shown on the scope overlay and in chat.</summary>
     public static string ModeLabel(ObservationMode mode) => mode switch
     {
-        ObservationMode.Draw => "Create Constellation",
-        ObservationMode.Inspect => "Inspect Constellation",
-        ObservationMode.RemoveSegment => "Remove Segment",
-        _ => "Observe"
+        ObservationMode.Draw => AstraLang.Get("mode-draw"),
+        ObservationMode.Inspect => AstraLang.Get("mode-inspect"),
+        ObservationMode.RemoveSegment => AstraLang.Get("mode-remove"),
+        _ => AstraLang.Get("mode-observe")
     };
 
     /// <summary>What the mode lets the observer do, for the chat message on a mode change.</summary>
     public static string ModeHint(ObservationMode mode) => mode switch
     {
-        ObservationMode.Draw => "drag from one guide star to another to link them into a constellation",
-        ObservationMode.Inspect => "click a segment to open its constellation and rename it; point at a star to read its number",
-        ObservationMode.RemoveSegment => "click a segment to erase it from the constellation",
-        _ => "look and zoom only; the sky is left untouched"
+        ObservationMode.Draw => AstraLang.Get("mode-draw-hint"),
+        ObservationMode.Inspect => AstraLang.Get("mode-inspect-hint"),
+        ObservationMode.RemoveSegment => AstraLang.Get("mode-remove-hint"),
+        _ => AstraLang.Get("mode-observe-hint")
     };
 
     public static int ClampZoomStep(int zoomStep) => ClampZoomStep(zoomStep, MaxZoomStep);

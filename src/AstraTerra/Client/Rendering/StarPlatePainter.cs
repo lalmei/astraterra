@@ -1,4 +1,5 @@
 using Cairo;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -16,17 +17,17 @@ public static class StarPlatePainter
     public const double WidthOverHeight = 0.74;
 
     /// <summary>What a plate says when the book it came from holds no figures at all.</summary>
-    public static readonly IReadOnlyList<string> EmptyBookLines =
+    public static IReadOnlyList<string> EmptyBookLines =>
     [
-        "This book holds no figures yet.",
-        "Draw one through a telescope and it is bound in here."
+        AstraLang.Get("plate-empty-1"),
+        AstraLang.Get("plate-empty-2")
     ];
 
     /// <summary>How much of a plate's width text may use, inside the ruled frame.</summary>
     private const double InnerWidthFraction = 0.84;
 
     /// <summary>What a plate says when this install cannot place the stars the figure names.</summary>
-    public const string UnplaceableFigureLine = "The stars of this figure are not in the catalog.";
+    public static string UnplaceableFigureLine => AstraLang.Get("plate-unplaceable");
 
     public static void Paint(
         Context context,

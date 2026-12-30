@@ -3,6 +3,7 @@ using AstraTerra.Astronomy;
 using AstraTerra.Observation;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Constellations;
 
@@ -140,11 +141,9 @@ public static class ConstellationBookService
     public static bool IsHoldingJournalBook(IPlayer? player) => FindHeldBookSlot(player) is not null;
 
     /// <summary>The wording every "you are not holding one" message uses, so they stay identical.</summary>
-    public const string HoldWritableBookMessage =
-        "Hold a writable or written constellation book in either hand.";
+    public static string HoldWritableBookMessage => AstraLang.Get("book-hold-writable");
 
-    public const string HoldWrittenBookMessage =
-        "Hold a written constellation book in either hand.";
+    public static string HoldWrittenBookMessage => AstraLang.Get("book-hold-written");
 
     public static ConstellationJournal? ReadJournal(ItemStack? stack)
         => ReadJournalResult(stack).Journal;

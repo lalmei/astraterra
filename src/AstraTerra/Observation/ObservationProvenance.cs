@@ -1,3 +1,4 @@
+using AstraTerra.Infrastructure;
 namespace AstraTerra.Observation;
 
 /// <summary>
@@ -58,28 +59,28 @@ public static class ObservationProvenance
 
         if (records.Count == 0)
         {
-            return "recorded without sightings — low confidence until re-observed";
+            return AstraLang.Get("prov-none");
         }
 
-        var sightings = records.Count == 1 ? "1 sighting" : $"{records.Count} sightings";
+        var sightings = records.Count == 1 ? AstraLang.Get("from-one-sighting") : AstraLang.Get("from-sightings", records.Count);
         var span = SpanDays(records);
         var scale = InstrumentResolution.Format(
             records.Max(record => record.ResolutionDeg),
             records.Max(record => record.ResolutionDeg));
 
         return span >= 1.0
-            ? $"from {sightings} over {span:0.#} days, to {scale}"
-            : $"from {sightings}, to {scale}";
+            ? AstraLang.Get("prov-span", sightings, span, scale)
+            : AstraLang.Get("prov-single", sightings, scale);
     }
 
     public static string Name(ObservationConfidence confidence)
         => confidence switch
         {
-            ObservationConfidence.Good => "good",
-            ObservationConfidence.Fair => "fair",
-            ObservationConfidence.Low => "low",
-            ObservationConfidence.Legacy => "unrecorded",
-            _ => "none"
+            ObservationConfidence.Good => AstraLang.Get("confidence-good"),
+            ObservationConfidence.Fair => AstraLang.Get("confidence-fair"),
+            ObservationConfidence.Low => AstraLang.Get("confidence-low"),
+            ObservationConfidence.Legacy => AstraLang.Get("confidence-legacy"),
+            _ => AstraLang.Get("confidence-none")
         };
 
     private static double SpanDays(IReadOnlyList<ObservationRecord> records)

@@ -1,5 +1,6 @@
 using AstraTerra.Constellations;
 using AstraTerra.Observation;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Astronomy;
 
@@ -338,9 +339,9 @@ public static class AstrolabeService
 
     public static string CompassPoint(double azimuthDeg)
     {
-        string[] points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+        string[] points = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
         var index = (int)Math.Floor((CelestialMath.NormalizeDegrees(azimuthDeg) + 22.5) / 45.0) % points.Length;
-        return points[index];
+        return AstraLang.Get("compass-" + points[index]);
     }
 
     private static AstrolabeMotionState ClassifyMotion(

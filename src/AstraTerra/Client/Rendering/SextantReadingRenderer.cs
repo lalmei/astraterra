@@ -6,6 +6,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -101,14 +102,14 @@ public sealed class SextantReadingRenderer : IRenderer
         if (api.World.Player.Entity.Controls.CtrlKey)
         {
             api.ShowChatMessage(SextantReadingState.Optics.Shades.Count == 0
-                ? "This sextant has no shade glasses."
-                : $"Sextant shade: {FormatShade(SextantReadingState.CycleShade())}");
+                ? AstraLang.Get("sextant-no-shades")
+                : AstraLang.Get("sextant-shade", FormatShade(SextantReadingState.CycleShade())));
             args.Handled = true;
             return;
         }
 
         var mode = SextantReadingState.CycleGridMode();
-        api.ShowChatMessage($"Sextant display: {FormatGridMode(mode)}");
+        api.ShowChatMessage(AstraLang.Get("sextant-display", FormatGridMode(mode)));
         args.Handled = true;
     }
 
@@ -141,40 +142,40 @@ public sealed class SextantReadingRenderer : IRenderer
     {
         if (cachedViewMatrix is null || cachedProjectionMatrix is null)
         {
-            status = "Sextant: no sight line";
+            status = AstraLang.Get("sextant-no-sight");
             return null;
         }
 
         if (!HasOpenSkyAbovePlayer())
         {
-            status = "Sextant: sky blocked";
+            status = AstraLang.Get("sextant-blocked");
             return null;
         }
 
         var sight = SextantReadingState.Sight;
-        var arm = $"Arm {InstrumentResolution.Format(sight.ArmDeg, HeldInstrumentResolutionDeg())}";
+        var arm = AstraLang.Get("sextant-arm", InstrumentResolution.Format(sight.ArmDeg, HeldInstrumentResolutionDeg()));
         if (HorizonLineOffsetPixels() is not { } horizonOffset)
         {
-            status = $"{arm} — bring the horizon into view";
+            status = $"{arm} — " + AstraLang.Get("sextant-find-horizon");
             return null;
         }
 
         var target = FindTargetBody(CollectSightableBodies(), horizonOffset);
         if (target is null)
         {
-            var bodies = SextantReadingState.Shade == SextantShade.Sun ? "the sun"
-                : CanSightStars() ? "a star or the moon"
-                : nearBodies.Bodies.Count > 0 ? "the moon or a body overhead"
-                : "the moon";
-            status = $"{arm} — bring {bodies} down to the line";
+            var bodies = SextantReadingState.Shade == SextantShade.Sun ? "sextant-bring-sun"
+                : CanSightStars() ? "sextant-bring-star"
+                : nearBodies.Bodies.Count > 0 ? "sextant-bring-overhead"
+                : "sextant-bring-moon";
+            status = $"{arm} — " + AstraLang.Get(bodies);
             return null;
         }
 
         if (!SextantShades.CanRead(SextantReadingState.Shade, ReferenceEquals(target, sightedSun)))
         {
             status = SextantReadingState.Optics.Shades.Contains(SextantShade.Sun)
-                ? $"{arm} — the sun is too bright, swing in the sun filter (Ctrl + middle)"
-                : $"{arm} — the sun is too bright to read without a sun filter";
+                ? $"{arm} — " + AstraLang.Get("sextant-sun-swing-filter")
+                : $"{arm} — " + AstraLang.Get("sextant-sun-needs-filter");
             return null;
         }
 
@@ -183,16 +184,18 @@ public sealed class SextantReadingRenderer : IRenderer
         if (!sight.IsInContact(target.AltitudeDeg, SextantReadingState.Optics.ContactDeg))
         {
             status = sight.GapDeg(target.AltitudeDeg) > 0
-                ? $"{arm} — {target.DisplayName} is above the line, open the arm"
-                : $"{arm} — {target.DisplayName} is below the line, close the arm";
+                ? $"{arm} — " + AstraLang.Get("sextant-above-line", target.DisplayName)
+                : $"{arm} — " + AstraLang.Get("sextant-below-line", target.DisplayName);
             return null;
         }
 
         // Read to the instrument's own scale, not to a tenth of a degree it may not have. A stick
         // saying 34° is telling the truth about what a stick can see; a stick saying 34.2° is the
         // readout inventing a digit the observer has no way to check.
-        status = $"{target.DisplayName} — angle above horizon: "
-            + $"{InstrumentResolution.Format(target.AltitudeDeg, HeldInstrumentResolutionDeg(), signed: true)}";
+        status = $"{target.DisplayName} — "
+            + AstraLang.Get(
+                "sextant-angle",
+                InstrumentResolution.Format(target.AltitudeDeg, HeldInstrumentResolutionDeg(), signed: true));
         return target;
     }
 
@@ -279,7 +282,7 @@ public sealed class SextantReadingRenderer : IRenderer
         var position = api.World.Player.Entity.Pos;
 
         var sunVector = calendar.GetSunPosition(position.XYZ, calendar.TotalDays);
-        var sun = SkyBodyModel.FromWorldDirection("Sun", sunVector.X, sunVector.Y, sunVector.Z);
+        var sun = SkyBodyModel.FromWorldDirection(AstraLang.Get("body-sun"), sunVector.X, sunVector.Y, sunVector.Z);
         sightedSun = sun;
         if (sun is not null && sun.AltitudeDeg > 0)
         {
@@ -306,7 +309,7 @@ public sealed class SextantReadingRenderer : IRenderer
                 longitude,
                 MoonDiscRenderer.HidesVanillaMoon);
             var moonVector = calendar.GetMoonPosition(position.XYZ, moonTotalDays);
-            var moon = SkyBodyModel.FromWorldDirection("Moon", moonVector.X, moonVector.Y, moonVector.Z);
+            var moon = SkyBodyModel.FromWorldDirection(AstraLang.Get("body-moon"), moonVector.X, moonVector.Y, moonVector.Z);
             if (moon is not null
                 && MoonSightingPolicy.IsSightable(
                     moon.AltitudeDeg,
@@ -371,7 +374,7 @@ public sealed class SextantReadingRenderer : IRenderer
                 visualHorizonCutoffDeg: 0.0);
             foreach (var comet in visibleComets)
             {
-                yield return SkyBodyModel.FromBody($"{comet.DisplayName} · comet", comet.Body);
+                yield return SkyBodyModel.FromBody($"{comet.DisplayName} · " + AstraLang.Get("kind-comet"), comet.Body);
             }
         }
 
@@ -502,20 +505,20 @@ public sealed class SextantReadingRenderer : IRenderer
     private static string FormatShade(SextantShade shade)
         => shade switch
         {
-            SextantShade.Red => "red glass",
-            SextantShade.Green => "green glass",
-            SextantShade.Smoke => "smoked glass",
-            SextantShade.Sun => "sun filter",
-            _ => "none"
+            SextantShade.Red => AstraLang.Get("shade-red"),
+            SextantShade.Green => AstraLang.Get("shade-green"),
+            SextantShade.Smoke => AstraLang.Get("shade-smoke"),
+            SextantShade.Sun => AstraLang.Get("shade-sun"),
+            _ => AstraLang.Get("shade-none")
         };
 
     private static string FormatGridMode(SkyGridMode mode)
         => mode switch
         {
-            SkyGridMode.Equatorial => "equatorial grid (right ascension/declination)",
-            SkyGridMode.Horizontal => "azimuthal grid (altitude/azimuth)",
-            SkyGridMode.Both => "both sky grids",
-            _ => "angle only"
+            SkyGridMode.Equatorial => AstraLang.Get("grid-equatorial"),
+            SkyGridMode.Horizontal => AstraLang.Get("grid-horizontal"),
+            SkyGridMode.Both => AstraLang.Get("grid-both"),
+            _ => AstraLang.Get("grid-none")
         };
 
     private void RenderReading(string text)

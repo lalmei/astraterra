@@ -1,5 +1,6 @@
 using System.Globalization;
 using AstraTerra.Astronomy;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Commands;
 
@@ -18,7 +19,7 @@ public static class CometReport
     {
         if (comets is null || comets.Comets.Count == 0)
         {
-            return "No comet catalog is loaded.";
+            return AstraLang.Get("comets-none");
         }
 
         var worldYears = CometApparitionSchedule.WorldYears(totalDays, daysPerYear);
@@ -26,7 +27,7 @@ public static class CometReport
 
         return string.Join(
             "\n",
-            new[] { $"Comets at world day {totalDays.ToString("0.0", CultureInfo.InvariantCulture)} (year {worldYears.ToString("0.00", CultureInfo.InvariantCulture)}):" }
+            new[] { AstraLang.Get("comets-header", totalDays.ToString("0.0", CultureInfo.InvariantCulture), worldYears.ToString("0.00", CultureInfo.InvariantCulture)) }
                 .Concat(lines));
     }
 
@@ -39,8 +40,11 @@ public static class CometReport
             var days = (opensAt - worldYears) * daysPerYear;
             return Format(
                 comet,
-                $"away; returns in {days.ToString("0", CultureInfo.InvariantCulture)} days " +
-                $"(world year {opensAt.ToString("0.00", CultureInfo.InvariantCulture)}, period {comet.PeriodYears.ToString("0.0#", CultureInfo.InvariantCulture)} y)");
+                AstraLang.Get(
+                    "comets-away",
+                    days.ToString("0", CultureInfo.InvariantCulture),
+                    opensAt.ToString("0.00", CultureInfo.InvariantCulture),
+                    comet.PeriodYears.ToString("0.0#", CultureInfo.InvariantCulture)));
         }
 
         var magnitude = CometApparitionSchedule.GetMagnitude(comet, apparition.Closeness);
@@ -49,11 +53,13 @@ public static class CometReport
 
         return Format(
             comet,
-            $"up; phase {apparition.Phase.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture)}; " +
-            $"magnitude {magnitude.ToString("0.0", CultureInfo.InvariantCulture)}; " +
-            $"tail {tail.ToString("0.0", CultureInfo.InvariantCulture)} deg; " +
-            $"ra {position.RightAscensionDeg.ToString("0.0", CultureInfo.InvariantCulture)} deg; " +
-            $"dec {position.DeclinationDeg.ToString("0.0", CultureInfo.InvariantCulture)} deg");
+            AstraLang.Get(
+                "comets-up",
+                apparition.Phase.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture),
+                magnitude.ToString("0.0", CultureInfo.InvariantCulture),
+                tail.ToString("0.0", CultureInfo.InvariantCulture),
+                position.RightAscensionDeg.ToString("0.0", CultureInfo.InvariantCulture),
+                position.DeclinationDeg.ToString("0.0", CultureInfo.InvariantCulture)));
     }
 
     private static string Format(CometEntry comet, string state)

@@ -5,6 +5,7 @@ using AstraTerra.Constellations;
 using AstraTerra.Observation;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Commands;
 
@@ -34,7 +35,7 @@ public sealed class StarsClientCommands
     public void Register(ICoreClientAPI api)
     {
         api.ChatCommands.Create("stars")
-            .WithDescription("Inspect and manage AstraTerra constellations.")
+            .WithDescription(AstraLang.Get("cmd-stars-desc"))
             .BeginSubCommand("list")
                 .HandleWith(_ => TextCommandResult.Success(List()))
             .EndSubCommand()
@@ -68,11 +69,11 @@ public sealed class StarsClientCommands
                 .HandleWith(args => TextCommandResult.Success(Build(GetStringArg(args, 0))))
             .EndSubCommand()
             .BeginSubCommand("sightings")
-                .WithDescription("List the sightings in the book you are holding, and what comparing them shows.")
+                .WithDescription(AstraLang.Get("cmd-sightings-desc"))
                 .HandleWith(_ => TextCommandResult.Success(Sightings()))
             .EndSubCommand()
             .BeginSubCommand("classify")
-                .WithDescription("Say what a set of your own sightings was.")
+                .WithDescription(AstraLang.Get("cmd-classify-desc"))
                 .WithArgs(
                     api.ChatCommands.Parsers.Word("set|#entry"),
                     api.ChatCommands.Parsers.Word("star|wanderer|comet"),
@@ -81,7 +82,7 @@ public sealed class StarsClientCommands
                     Classify(api, GetStringArg(args, 0), GetStringArg(args, 1), GetStringArg(args, 2))))
             .EndSubCommand()
             .BeginSubCommand("credit")
-                .WithDescription("Say who found a figure or a wanderer. Any name; leave it off to credit nobody.")
+                .WithDescription(AstraLang.Get("cmd-credit-desc"))
                 .WithArgs(
                     api.ChatCommands.Parsers.Word("constellation|wanderer"),
                     api.ChatCommands.Parsers.Word("id|selected|name"),
@@ -90,7 +91,7 @@ public sealed class StarsClientCommands
                     Credit(GetStringArg(args, 0), GetStringArg(args, 1), GetStringArg(args, 2))))
             .EndSubCommand()
             .BeginSubCommand("comets")
-                .WithDescription("Report every comet: whether it is up now, or how long until it returns.")
+                .WithDescription(AstraLang.Get("cmd-comets-desc"))
                 .HandleWith(_ => TextCommandResult.Success(Comets(api)))
             .EndSubCommand()
             .BeginSubCommand("debug")
@@ -105,12 +106,12 @@ public sealed class StarsClientCommands
                 .HandleWith(args => TextCommandResult.Success(SetStarfieldMode(api, GetStringArg(args, 0))))
             .EndSubCommand()
             .BeginSubCommand("solar-system")
-                .WithDescription("Choose which pictures the planets and their moons are drawn from: pixel art, or photographs.")
+                .WithDescription(AstraLang.Get("cmd-solarsystem-desc"))
                 .WithArgs(api.ChatCommands.Parsers.Word("pixel|photo"))
                 .HandleWith(args => TextCommandResult.Success(SetSolarSystemArt(api, GetStringArg(args, 0))))
             .EndSubCommand()
             .BeginSubCommand("moon")
-                .WithDescription("Choose which picture the moon overhead is drawn from: pixel art, photographs, or Vintage Story's own disc.")
+                .WithDescription(AstraLang.Get("cmd-moon-desc"))
                 .WithArgs(api.ChatCommands.Parsers.Word("pixel|photo|vanilla"))
                 .HandleWith(args => TextCommandResult.Success(SetMoonArt(api, GetStringArg(args, 0))))
             .EndSubCommand()
@@ -119,19 +120,19 @@ public sealed class StarsClientCommands
                 .HandleWith(args => TextCommandResult.Success(SetSkyGridMode(api, GetStringArg(args, 0))))
             .EndSubCommand()
             .BeginSubCommand("calendar")
-                .WithDescription("Choose how much of Vintage Story's own date and hour stays on screen.")
+                .WithDescription(AstraLang.Get("cmd-calendar-desc"))
                 .WithArgs(api.ChatCommands.Parsers.Word("full|clock|none"))
                 .HandleWith(args => TextCommandResult.Success(SetCalendarDisplay(api, GetStringArg(args, 0))))
             .EndSubCommand()
             .BeginSubCommand("render")
-                .WithDescription("Switch one sky rendering path off to see what it costs. Session only.")
+                .WithDescription(AstraLang.Get("cmd-render-desc"))
                 .WithArgs(
                     api.ChatCommands.Parsers.OptionalWord("stars|constellations|deepsky|meteors|comets|milkyway|all"),
                     api.ChatCommands.Parsers.OptionalWord("on|off"))
                 .HandleWith(args => TextCommandResult.Success(SetRenderPath(api, GetStringArg(args, 0), GetStringArg(args, 1))))
             .EndSubCommand()
             .BeginSubCommand("perf")
-                .WithDescription("Report what AstraTerra costs the last measured frame, against the whole frame.")
+                .WithDescription(AstraLang.Get("cmd-perf-desc"))
                 .HandleWith(_ => TextCommandResult.Success(FrameCost()))
             .EndSubCommand();
     }
@@ -159,7 +160,7 @@ public sealed class StarsClientCommands
 
         if (!SightingReport.TryParseClass(skyClass, out var parsedClass))
         {
-            return "Say what it was: star, wanderer, or comet.";
+            return AstraLang.Get("cmd-classify-what");
         }
 
         var log = bookClient.ReadCurrentObservationLogOrEmpty();
@@ -179,9 +180,8 @@ public sealed class StarsClientCommands
 
         var written = string.Join(", ", entries.Select(id => $"#{id}"));
         return parsedClass == SkyClass.Wanderer && planetId is null
-            ? $"Writing {written} down as a wanderer. These sightings do not settle on one body yet, "
-              + "so nothing can be aimed at it — sight it again."
-            : $"Writing {written} down as {skyClass.ToLowerInvariant()}...";
+            ? AstraLang.Get("cmd-classify-wanderer-unsettled", written)
+            : AstraLang.Get("cmd-classify-writing", written, skyClass.ToLowerInvariant());
     }
 
     /// <summary>
@@ -243,11 +243,11 @@ public sealed class StarsClientCommands
         var id = BuildService().ResolveId(ResolveSelectedTarget(target));
         if (id is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         bookClient.SendRename(id.Value, name);
-        return "Constellation rename requested.";
+        return AstraLang.Get("cmd-rename-requested");
     }
 
     /// <summary>
@@ -271,27 +271,26 @@ public sealed class StarsClientCommands
             var planetId = ResolvePlanetId(target);
             if (planetId is null)
             {
-                return $"No wandering star called {target} in this book. "
-                       + "Use the name you gave it, from .stars sightings or the book's own page.";
+                return AstraLang.Get("cmd-credit-no-wanderer", target);
             }
 
             bookClient.SendCreditPlanet(planetId, discoverer);
-            return "Credit requested.";
+            return AstraLang.Get("cmd-credit-requested");
         }
 
         if (trimmedKind is not ("constellation" or "figure"))
         {
-            return "Say what to credit: constellation, or wanderer.";
+            return AstraLang.Get("cmd-credit-what");
         }
 
         var id = BuildService().ResolveId(ResolveSelectedTarget(target));
         if (id is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         bookClient.SendCreditConstellation(id.Value, discoverer);
-        return "Credit requested.";
+        return AstraLang.Get("cmd-credit-requested");
     }
 
     /// <summary>
@@ -324,7 +323,7 @@ public sealed class StarsClientCommands
         var id = BuildService().ResolveId(ResolveSelectedTarget(target));
         if (id is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         if (selectedId == id)
@@ -333,7 +332,7 @@ public sealed class StarsClientCommands
         }
 
         bookClient.SendDelete(id.Value);
-        return "Constellation delete requested.";
+        return AstraLang.Get("cmd-delete-requested");
     }
 
     private string Select(string target)
@@ -346,11 +345,11 @@ public sealed class StarsClientCommands
         var id = BuildService().ResolveId(target);
         if (id is null)
         {
-            return $"Constellation not found: {target}";
+            return AstraLang.Get("constellation-not-found", target);
         }
 
         selectedId = id;
-        return $"Selected constellation #{id}.";
+        return AstraLang.Get("constellation-selected", id);
     }
 
     private string Connect(string firstHipId, string secondHipId)
@@ -362,16 +361,16 @@ public sealed class StarsClientCommands
 
         if (!int.TryParse(firstHipId, out var first) || !int.TryParse(secondHipId, out var second))
         {
-            return "Guide star HIP IDs must be whole numbers.";
+            return AstraLang.Get("constellation-hip-whole");
         }
 
         if (first == second)
         {
-            return "A constellation segment needs two different stars.";
+            return AstraLang.Get("constellation-two-stars");
         }
 
         bookClient.SendAddEdge(first, second);
-        return "Constellation connection requested.";
+        return AstraLang.Get("cmd-connect-requested");
     }
 
     private string Build(string target)
@@ -383,11 +382,11 @@ public sealed class StarsClientCommands
 
         if (string.IsNullOrWhiteSpace(target))
         {
-            return "Usage: .stars build <iau|name|culture:id>. Examples: .stars build Ori, .stars build Orion, .stars build modern_iau:UMa.";
+            return AstraLang.Get("cmd-build-usage");
         }
 
         bookClient.SendBuild(target);
-        return "Authored constellation build requested.";
+        return AstraLang.Get("cmd-build-requested");
     }
 
     private string Debug(ICoreClientAPI api)
@@ -412,14 +411,14 @@ public sealed class StarsClientCommands
     {
         return TryParseToggle(value, out var enabled)
             ? SkyStarSunMoonRenderer.SetForceDaylightStars(enabled)
-            : "Usage: .stars daylight-stars on|off";
+            : AstraLang.Get("cmd-usage", ".stars daylight-stars on|off");
     }
 
     private string SetStarfieldMode(ICoreClientAPI api, string value)
     {
         if (!StarfieldModeParser.TryParse(value, out var mode))
         {
-            return "Usage: .stars starfield astraterra|both|vanilla";
+            return AstraLang.Get("cmd-usage", ".stars starfield astraterra|both|vanilla");
         }
 
         config.StarfieldMode = StarfieldModeParser.ToConfigValue(mode);
@@ -428,9 +427,9 @@ public sealed class StarsClientCommands
 
         return mode switch
         {
-            StarfieldMode.Both => "Starfield mode set to both: showing AstraTerra and vanilla stars.",
-            StarfieldMode.Vanilla => "Starfield mode set to vanilla: showing only Vintage Story stars.",
-            _ => "Starfield mode set to astraterra: showing only AstraTerra stars."
+            StarfieldMode.Both => AstraLang.Get("cmd-starfield-both"),
+            StarfieldMode.Vanilla => AstraLang.Get("cmd-starfield-vanilla"),
+            _ => AstraLang.Get("cmd-starfield-catalog")
         };
     }
 
@@ -443,7 +442,7 @@ public sealed class StarsClientCommands
     {
         if (!SolarSystemArtStyleParser.TryParse(value, out var style))
         {
-            return "Usage: .stars solar-system pixel|photo";
+            return AstraLang.Get("cmd-usage", ".stars solar-system pixel|photo");
         }
 
         config.SolarSystemArt = SolarSystemArtStyleParser.ToConfigValue(style);
@@ -453,9 +452,8 @@ public sealed class StarsClientCommands
         return style switch
         {
             SolarSystemArtStyle.Photo =>
-                "Solar system art set to photo: the planets and their moons are drawn from photographs, "
-                + "each planet showing the phase it is actually in.",
-            _ => "Solar system art set to pixel: the planets and their moons are drawn from the pixel art."
+                AstraLang.Get("cmd-solarsystem-photo"),
+            _ => AstraLang.Get("cmd-solarsystem-pixel")
         };
     }
 
@@ -467,7 +465,7 @@ public sealed class StarsClientCommands
     {
         if (!MoonArtStyleParser.TryParse(value, out var style))
         {
-            return "Usage: .stars moon pixel|photo|vanilla";
+            return AstraLang.Get("cmd-usage", ".stars moon pixel|photo|vanilla");
         }
 
         config.MoonArt = MoonArtStyleParser.ToConfigValue(style);
@@ -476,9 +474,9 @@ public sealed class StarsClientCommands
 
         return style switch
         {
-            MoonArtStyle.Photo => "Moon set to photo: the moon is drawn from photographs of the real surface.",
-            MoonArtStyle.Vanilla => "Moon set to vanilla: Vintage Story's own disc is back.",
-            _ => "Moon set to pixel: the moon is drawn from the pixel art."
+            MoonArtStyle.Photo => AstraLang.Get("cmd-moon-photo"),
+            MoonArtStyle.Vanilla => AstraLang.Get("cmd-moon-vanilla"),
+            _ => AstraLang.Get("cmd-moon-pixel")
         };
     }
 
@@ -486,7 +484,7 @@ public sealed class StarsClientCommands
     {
         if (!SkyGridModeParser.TryParse(value, out var mode))
         {
-            return "Usage: .stars sky-grid none|horizontal|equatorial|both";
+            return AstraLang.Get("cmd-usage", ".stars sky-grid none|horizontal|equatorial|both");
         }
 
         config.SkyGridMode = SkyGridModeParser.ToConfigValue(mode);
@@ -495,10 +493,10 @@ public sealed class StarsClientCommands
 
         return mode switch
         {
-            SkyGridMode.Horizontal => "Sky grid set to horizontal (altitude-azimuth, cyan).",
-            SkyGridMode.Equatorial => "Sky grid set to equatorial (right ascension-declination, rose).",
-            SkyGridMode.Both => "Sky grids set to both: horizontal is cyan; equatorial is rose.",
-            _ => "Sky coordinate grids disabled."
+            SkyGridMode.Horizontal => AstraLang.Get("cmd-grid-horizontal"),
+            SkyGridMode.Equatorial => AstraLang.Get("cmd-grid-equatorial"),
+            SkyGridMode.Both => AstraLang.Get("cmd-grid-both"),
+            _ => AstraLang.Get("cmd-grid-none")
         };
     }
 
@@ -510,12 +508,12 @@ public sealed class StarsClientCommands
     {
         if (!CalendarDisplayParser.TryParse(value, out var display))
         {
-            return "Usage: .stars calendar full|clock|none";
+            return AstraLang.Get("cmd-usage", ".stars calendar full|clock|none");
         }
 
         if (!config.TryChooseCalendarDisplay(display))
         {
-            return "This server decides how much of the calendar is shown.";
+            return AstraLang.Get("cmd-calendar-locked");
         }
 
         AstraTerraConfigLoader.Store(api, config);
@@ -523,9 +521,9 @@ public sealed class StarsClientCommands
 
         return display switch
         {
-            CalendarDisplay.Clock => "The character panel keeps the hour and drops the date. Reopen it to see the change.",
-            CalendarDisplay.None => "The character panel gives neither the date nor the hour. Reopen it to see the change.",
-            _ => "The character panel reports the date and hour as Vintage Story writes them."
+            CalendarDisplay.Clock => AstraLang.Get("cmd-calendar-clock"),
+            CalendarDisplay.None => AstraLang.Get("cmd-calendar-none"),
+            _ => AstraLang.Get("cmd-calendar-full")
         };
     }
 
@@ -541,10 +539,10 @@ public sealed class StarsClientCommands
     {
         if (RenderCostLog.Latest is not { } report)
         {
-            return $"No frame cost measured yet. The first window closes after {RenderCostLog.ReportIntervalSeconds:0} seconds of play.";
+            return AstraLang.Get("cmd-perf-none", RenderCostLog.ReportIntervalSeconds);
         }
 
-        return $"AstraTerra frame cost: {RenderCostLog.Describe(report)}";
+        return AstraLang.Get("cmd-perf-report", RenderCostLog.Describe(report));
     }
 
     /// <summary>
@@ -555,23 +553,23 @@ public sealed class StarsClientCommands
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return $"Sky rendering paths: {SkyRenderPaths.Describe()}. Usage: .stars render stars|constellations|deepsky|meteors|comets|milkyway|all on|off";
+            return AstraLang.Get("cmd-render-paths-usage", SkyRenderPaths.Describe());
         }
 
         if (!SkyRenderPathParser.TryParse(path, out var parsedPath))
         {
-            return "Usage: .stars render stars|constellations|deepsky|meteors|comets|milkyway|all on|off";
+            return AstraLang.Get("cmd-usage", ".stars render stars|constellations|deepsky|meteors|comets|milkyway|all on|off");
         }
 
         if (string.IsNullOrWhiteSpace(state) || !TryParseToggle(state, out var enabled))
         {
-            return "Usage: .stars render stars|constellations|deepsky|meteors|comets|milkyway|all on|off";
+            return AstraLang.Get("cmd-usage", ".stars render stars|constellations|deepsky|meteors|comets|milkyway|all on|off");
         }
 
         SkyRenderPaths.Set(parsedPath, enabled);
         api.Logger.Notification("AstraTerra sky render path changed: {0}", SkyRenderPaths.Describe());
 
-        return $"Sky rendering paths: {SkyRenderPaths.Describe()}. Costs are reported in the debug log every {SkyStarSunMoonRenderer.SkyDrawLogIntervalSeconds:0} seconds.";
+        return AstraLang.Get("cmd-render-paths", SkyRenderPaths.Describe(), SkyStarSunMoonRenderer.SkyDrawLogIntervalSeconds);
     }
 
     private static bool TryParseToggle(string value, out bool enabled)

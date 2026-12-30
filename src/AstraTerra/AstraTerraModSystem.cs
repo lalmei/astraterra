@@ -15,6 +15,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Server;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra;
 
@@ -134,7 +135,7 @@ public sealed class AstraTerraModSystem : ModSystem
             api.Logger.Error("AstraTerra astronomy disabled: {0}", exception);
             if (api is ICoreClientAPI errorClientApi)
             {
-                errorClientApi.TriggerIngameError(this, "astraterra:initfailed", "AstraTerra disabled astronomy due to asset or init failure.");
+                errorClientApi.TriggerIngameError(this, "astraterra:initfailed", AstraLang.Get("init-failed"));
             }
         }
 

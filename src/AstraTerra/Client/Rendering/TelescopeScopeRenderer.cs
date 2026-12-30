@@ -3,6 +3,7 @@ using AstraTerra.Observation;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -116,13 +117,13 @@ public sealed class TelescopeScopeRenderer : IRenderer
     {
         var name = optics.Tier switch
         {
-            TelescopeTier.DeepSky => "Deep Sky Telescope",
-            TelescopeTier.Precision => "Precision Telescope",
-            _ => "Brass Telescope"
+            TelescopeTier.DeepSky => AstraLang.Get("block-deepskytelescope"),
+            TelescopeTier.Precision => AstraLang.Get("item-precisiontelescope"),
+            _ => AstraLang.Get("item-brasstelescope")
         };
-        var drive = clockDrive is { } on ? $"Middle-click: clock drive {(on ? "on" : "off")}    ·    " : "";
+        var drive = clockDrive is { } on ? AstraLang.Get(on ? "scope-clock-on" : "scope-clock-off") + "    ·    " : "";
         var use = mounted
-            ? drive + "Left-drag to aim    ·    Scroll to zoom    ·    Right-click to leave"
+            ? drive + AstraLang.Get("scope-mounted-help")
             : TelescopeObservationState.ModeLabel(mode);
         return $"{name}    ·    {optics.MagnificationAt(zoomStep)}×    ·    {use}";
     }

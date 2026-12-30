@@ -2,6 +2,7 @@ using AstraTerra.Observation;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -48,12 +49,12 @@ public sealed class SkyDiscRenderer : IRenderer
         var band = SolarBandStore.ReadOrEmpty(slot?.Itemstack);
         var day = (int)Math.Floor(api.World.Calendar.TotalDays);
 
-        RenderLine(0, slot?.Itemstack?.GetName() ?? "Sky disc");
+        RenderLine(0, slot?.Itemstack?.GetName() ?? AstraLang.Get("disc-name"));
         var sunset = band.Read(SolarEvent.Sunset);
         var sunrise = band.Read(SolarEvent.Sunrise);
 
-        RenderLine(1, $"Sunsets: {sunset.Describe()}");
-        RenderLine(2, $"Sunrises: {sunrise.Describe()}");
+        RenderLine(1, AstraLang.Get("disc-sunsets", sunset.Describe()));
+        RenderLine(2, AstraLang.Get("disc-sunrises", sunrise.Describe()));
 
         if (SkyDiscReadingState.LastMarkMessage is { } marked)
         {
@@ -71,7 +72,7 @@ public sealed class SkyDiscRenderer : IRenderer
         RenderLine(
             3,
             forecasts.FirstOrDefault()
-            ?? "Sneak and hold right click as the sun touches the horizon.");
+            ?? AstraLang.Get("disc-how-to-mark"));
         RenderOptionalLine(4, forecasts.Skip(1).FirstOrDefault());
     }
 
@@ -97,8 +98,8 @@ public sealed class SkyDiscRenderer : IRenderer
         var subject = reading.Event == SolarEvent.Sunset ? "sunset" : "sunrise";
         var away = turn.Day - day;
         return away <= 0
-            ? $"From the {subject} band alone, the {subject} is at its {turn.SolsticeName(latitudeDeg)} near {turn.NotchDeg:0.#}° about now."
-            : $"From the {subject} band alone, the {subject} should reach its {turn.SolsticeName(latitudeDeg)} near {turn.NotchDeg:0.#}° in about {away} days.";
+            ? AstraLang.Get($"disc-turn-now-{subject}", turn.SolsticeName(latitudeDeg), turn.NotchDeg)
+            : AstraLang.Get($"disc-turn-later-{subject}", turn.SolsticeName(latitudeDeg), turn.NotchDeg, away);
     }
 
     private bool IsHoldingDisc()

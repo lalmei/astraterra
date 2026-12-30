@@ -8,6 +8,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -123,7 +124,7 @@ public sealed class ConstellationOverlayRenderer : IRenderer
             TelescopeScopeState.CycleMode();
             drawStartHipId = null;
             drawHoverHipId = null;
-            api.ShowChatMessage($"Telescope mode: {FormatMode(TelescopeScopeState.Mode)}");
+            api.ShowChatMessage(AstraLang.Get("telescope-mode", FormatMode(TelescopeScopeState.Mode)));
             args.Handled = true;
             return;
         }

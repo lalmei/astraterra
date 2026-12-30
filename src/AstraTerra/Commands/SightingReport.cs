@@ -1,4 +1,5 @@
 using AstraTerra.Observation;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Commands;
 
@@ -18,10 +19,10 @@ public static class SightingReport
 
         if (log.Observations.Count == 0)
         {
-            return "No sightings written down yet. Sneak while sighting with the Sextant to write one down.";
+            return AstraLang.Get("sightings-none");
         }
 
-        var lines = new List<string> { $"Sightings written down: {log.Observations.Count}" };
+        var lines = new List<string> { AstraLang.Get("sightings-count", log.Observations.Count) };
         foreach (var record in log.Observations.OrderBy(record => record.Id))
         {
             var claim = log.FindClaimFor(record.Id);
@@ -30,14 +31,14 @@ public static class SightingReport
         }
 
         lines.Add(string.Empty);
-        lines.Add("Comparisons:");
+        lines.Add(AstraLang.Get("book-page-comparisons") + ":");
         foreach (var group in SightingComparison.Group(log.Observations))
         {
-            lines.Add($"Set {group.Number}: {group.Describe()}");
+            lines.Add(AstraLang.Get("sighting-set", group.Number, group.Describe()));
         }
 
         lines.Add(string.Empty);
-        lines.Add("Say what a set was with .stars classify <set> star|wanderer|comet [name]");
+        lines.Add(AstraLang.Get("sightings-classify-hint"));
 
         return string.Join("\n", lines);
     }
@@ -46,9 +47,9 @@ public static class SightingReport
     {
         skyClass = token?.Trim().ToLowerInvariant() switch
         {
-            "star" or "fixed" or "fixedstar" => SkyClass.FixedStar,
-            "wanderer" or "planet" or "wandering" => SkyClass.Wanderer,
-            "comet" => SkyClass.Comet,
+            "star" or "fixed" or "fixedstar" or "etoile" or "étoile" => SkyClass.FixedStar,
+            "wanderer" or "planet" or "wandering" or "errant" or "planete" or "planète" => SkyClass.Wanderer,
+            "comet" or "comete" or "comète" => SkyClass.Comet,
             _ => SkyClass.Unclassified
         };
 
@@ -69,7 +70,7 @@ public static class SightingReport
             if (!long.TryParse(trimmed[1..], out var recordId)
                 || log.Observations.All(record => record.Id != recordId))
             {
-                error = $"No sighting {trimmed} in this book.";
+                error = AstraLang.Get("sightings-no-entry", trimmed);
                 return null;
             }
 
@@ -79,7 +80,7 @@ public static class SightingReport
 
         if (!int.TryParse(trimmed, out var setNumber))
         {
-            error = "Name a set from .stars sightings, or a single entry as #4.";
+            error = AstraLang.Get("sightings-name-set");
             return null;
         }
 
@@ -87,7 +88,7 @@ public static class SightingReport
             .FirstOrDefault(candidate => candidate.Number == setNumber);
         if (group is null)
         {
-            error = $"No set {setNumber} in this book.";
+            error = AstraLang.Get("sightings-no-set", setNumber);
             return null;
         }
 

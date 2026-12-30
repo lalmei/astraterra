@@ -1,5 +1,6 @@
 using AstraTerra.Constellations;
 using Vintagestory.API.Client;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Hud;
 
@@ -34,11 +35,11 @@ public sealed class ConstellationNameDialog : GuiDialog
         SingleComposer = capi.Gui
             .CreateCompo("astraterra-name-constellation", dialogBounds)
             .AddShadedDialogBG(ElementBounds.Fill, true)
-            .AddDialogTitleBar("Name Constellation", () => TryClose())
-            .AddStaticText($"Constellation #{record.Id}", CairoFont.WhiteSmallText(), labelBounds)
+            .AddDialogTitleBar(AstraLang.Get("dlg-name-constellation"), () => TryClose())
+            .AddStaticText(AstraLang.Get("dlg-constellation-number", record.Id), CairoFont.WhiteSmallText(), labelBounds)
             .AddTextInput(inputBounds, value => currentName = value, CairoFont.TextInput(), InputKey)
-            .AddButton("Clear", ClearName, clearButtonBounds, EnumButtonStyle.Normal)
-            .AddButton("Save", SaveName, saveButtonBounds, EnumButtonStyle.Normal)
+            .AddButton(AstraLang.Get("dlg-clear"), ClearName, clearButtonBounds, EnumButtonStyle.Normal)
+            .AddButton(AstraLang.Get("dlg-save"), SaveName, saveButtonBounds, EnumButtonStyle.Normal)
             .Compose();
 
         SingleComposer.GetTextInput(InputKey).SetValue(currentName);

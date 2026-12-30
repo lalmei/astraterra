@@ -3,6 +3,7 @@ using ProtoBuf;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Constellations;
 
@@ -62,6 +63,7 @@ public sealed class SkyDiscEngraveServer
             return;
         }
 
+        using var language = AstraLang.For(fromPlayer);
         channel.SendPacket(Engrave(fromPlayer, packet), fromPlayer);
     }
 
@@ -70,7 +72,7 @@ public sealed class SkyDiscEngraveServer
         var slot = SkyDiscHeld.FindSlot(player);
         if (slot?.Itemstack is not { } stack)
         {
-            return new SkyDiscEngraveResponsePacket { Message = "Hold the disc you want to engrave." };
+            return new SkyDiscEngraveResponsePacket { Message = AstraLang.Get("disc-hold-to-engrave") };
         }
 
         var figure = SkyDiscFigureStore.ReadOrEmpty(stack);

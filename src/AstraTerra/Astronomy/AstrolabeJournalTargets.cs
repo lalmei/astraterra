@@ -1,5 +1,6 @@
 using AstraTerra.Constellations;
 using AstraTerra.Observation;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Astronomy;
 
@@ -68,7 +69,7 @@ public static class AstrolabeJournalTargets
         return constellationTargets
             .Select(target => target with
             {
-                Provenance = $"drawn from {target.StarCount} stars",
+                Provenance = AstraLang.Get("provenance-drawn-from", target.StarCount),
                 Confidence = ObservationConfidence.Good
             })
             .ToList();
@@ -83,7 +84,7 @@ public static class AstrolabeJournalTargets
         ArgumentNullException.ThrowIfNull(cometTargets);
 
         return cometTargets
-            .Select(target => target with { Provenance = "from the almanac, not your sightings" })
+            .Select(target => target with { Provenance = AstraLang.Get("provenance-almanac") })
             .ToList();
     }
 }

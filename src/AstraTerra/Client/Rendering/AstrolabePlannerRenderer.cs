@@ -7,6 +7,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -18,11 +19,11 @@ public sealed class AstrolabePlannerRenderer : IRenderer
     /// <summary>Kept clear for the hotbar and status bars, which the game draws over anything there.</summary>
     private const double HotbarReserve = 120.0;
 
-    private const string TargetHelp = "Middle click: next target   Sneak + middle click: previous";
-    private const string TimeHelp = "Left click: next rise or set   Scroll: 1 hour   Sneak + scroll: 7 days";
-    private const string PlateSwapHelp = "Left click it onto an astrolabe in your inventory to put it in.";
-    private const string PlateRecutHelp = "A chisel cuts only blanks. To recut it, sight the pole with it in an astrolabe.";
-    private const string RecutHelp = "Sneak + hold right click: recut the plate";
+    private static string TargetHelp => AstraLang.Get("astrolabe-help-target");
+    private static string TimeHelp => AstraLang.Get("astrolabe-help-time");
+    private static string PlateSwapHelp => AstraLang.Get("astrolabe-help-plate-swap");
+    private static string PlateRecutHelp => AstraLang.Get("astrolabe-help-plate-recut");
+    private static string RecutHelp => AstraLang.Get("astrolabe-help-recut");
 
     /// <summary>How far the player must travel before the sky clock is worth recomputing.</summary>
     private const double ClockCacheBlockSize = 32.0;
@@ -32,10 +33,9 @@ public sealed class AstrolabePlannerRenderer : IRenderer
     /// not calibrated, and "Calibrated Astrolabe — no plate" is nonsense. The plain noun reads
     /// correctly in both states, and the plate line says which one this is.
     /// </summary>
-    private const string InstrumentTitle = "Astrolabe";
+    private static string InstrumentTitle => AstraLang.Get("astrolabe-title");
 
-    private const string CalibrationHelp =
-        "Sneak + hold right click under an open night sky to cut it.";
+    private static string CalibrationHelp => AstraLang.Get("astrolabe-help-calibrate");
 
     private readonly ICoreClientAPI api;
     private StarCatalog catalog;
@@ -206,8 +206,8 @@ public sealed class AstrolabePlannerRenderer : IRenderer
         if (plateLatitude is null)
         {
             var blank = PrepareLines(
-                new TextLine($"{InstrumentTitle} — no plate", 22),
-                new TextLine("Nothing is engraved yet, so it cannot place a star.", 17),
+                new TextLine($"{InstrumentTitle} — " + AstraLang.Get("astrolabe-state-no-plate"), 22),
+                new TextLine(AstraLang.Get("astrolabe-no-plate-line"), 17),
                 new TextLine(ReadSkyClockLine(api.World.Calendar.TotalDays), 16),
                 new TextLine(CalibrationHelp, 14));
             dial.Render(blank, plateLatitudeDeg: null, engraved: 0, observerLatitudeDeg: null, map: null);
@@ -228,7 +228,7 @@ public sealed class AstrolabePlannerRenderer : IRenderer
         {
             RenderWithoutTarget(
                 plateLatitude.Value,
-                "Nothing in this book can be aimed at yet: no figures, no wanderers.");
+                AstraLang.Get("astrolabe-nothing-to-aim"));
             return;
         }
 
@@ -254,7 +254,8 @@ public sealed class AstrolabePlannerRenderer : IRenderer
             longitude);
 
         var forecastDay = PositiveModulo((int)Math.Floor(forecastTotalDays), daysPerYear) + 1;
-        var when = $"{FormatForecastOffset(AstrolabeReadingState.ForecastHours, hoursPerDay)} · day {forecastDay}/{daysPerYear}";
+        var when = $"{FormatForecastOffset(AstrolabeReadingState.ForecastHours, hoursPerDay)} · "
+                   + AstraLang.Get("astrolabe-day", forecastDay, daysPerYear);
         // Never add an unidentified wanderer to the book. Show its portrait only for an
         // existing journal target. The parent is a fixed reference, not a Keplerian target.
         var isPlanet = selectedTarget.Kind == AstrolabeTargetKind.Planet;
@@ -263,7 +264,7 @@ public sealed class AstrolabePlannerRenderer : IRenderer
             : parentPortrait;
         if (portrait?.Atmosphere is { } family)
         {
-            when += isPlanet ? $" · {family}" : $" · Parent: {family}";
+            when += isPlanet ? $" · {family}" : " · " + AstraLang.Get("astrolabe-parent-family", family);
         }
 
         var layout = PrepareLines(
@@ -403,10 +404,10 @@ public sealed class AstrolabePlannerRenderer : IRenderer
         var obstacle = AstrolabeCalibrationState.Obstacle;
         var latitude = ObserverLatitude();
         var layout = PrepareLines(
-            new TextLine($"{InstrumentTitle} — cutting the plate", 22),
-            new TextLine(obstacle ?? $"Sighting the pole at {AstrolabeCalibrationPolicy.FormatLatitude(latitude)}", 17),
+            new TextLine($"{InstrumentTitle} — " + AstraLang.Get("astrolabe-cutting-title"), 22),
+            new TextLine(obstacle ?? AstraLang.Get("astrolabe-sighting-pole-at", AstrolabeCalibrationPolicy.FormatLatitude(latitude)), 17),
             new TextLine(ReadSkyClockLine(api.World.Calendar.TotalDays), 16),
-            new TextLine(obstacle is null ? "Keep sneaking and holding right click." : CalibrationHelp, 14));
+            new TextLine(obstacle is null ? AstraLang.Get("astrolabe-keep-holding") : CalibrationHelp, 14));
         dial.Render(
             layout,
             latitude,
@@ -433,17 +434,18 @@ public sealed class AstrolabePlannerRenderer : IRenderer
             engraved is null || AstrolabeCalibrationStore.IsWorkedOut(plate));
         var (state, help, more) = (engraved, cutting) switch
         {
-            (not null, _) => ("Engraved.", PlateSwapHelp, PlateRecutHelp),
-            (_, true) => ("Cutting...", "Keep sneaking and holding right click.", "Scrolling starts the cut again."),
+            (not null, _) => (AstraLang.Get("astrolabe-plate-engraved"), PlateSwapHelp, PlateRecutHelp),
+            (_, true) => (AstraLang.Get("astrolabe-plate-cutting"), AstraLang.Get("astrolabe-keep-holding"),
+                AstraLang.Get("astrolabe-plate-scroll-restarts")),
             _ => (
-                "Blank. This is how it would look.",
-                "Scroll: 1°   Sneak + scroll: 10°",
+                AstraLang.Get("astrolabe-plate-blank-preview"),
+                AstraLang.Get("astrolabe-plate-scroll-help"),
                 AstrolabePlateDraft.HasChisel
-                    ? "Sneak and keep holding right click to cut it."
-                    : "Keep a chisel in your hotbar to cut it.")
+                    ? AstraLang.Get("astrolabe-plate-sneak-to-cut")
+                    : AstraLang.Get("astrolabe-plate-needs-chisel"))
         };
         var layout = PrepareLines(
-            new TextLine($"Plate for {where}", 22),
+            new TextLine(AstraLang.Get("astrolabe-plate-for", where), 22),
             new TextLine(state, 17),
             new TextLine(help, 14),
             new TextLine(more, 14));
@@ -508,36 +510,36 @@ public sealed class AstrolabePlannerRenderer : IRenderer
     private double SunAltitudeDegAt(Vec3d position, double totalDays)
     {
         var vector = api.World.Calendar.GetSunPosition(position, totalDays);
-        return SkyBodyModel.FromWorldDirection("Sun", vector.X, vector.Y, vector.Z)?.AltitudeDeg ?? 0.0;
+        return SkyBodyModel.FromWorldDirection(AstraLang.Get("body-sun"), vector.X, vector.Y, vector.Z)?.AltitudeDeg ?? 0.0;
     }
 
     private string FormatSkyClock(SkyClockReading clock, double hoursPerDay, double totalDays)
     {
         var phase = clock.Phase switch
         {
-            SkyPhase.Day => "daylight",
-            SkyPhase.Dusk => "dusk",
-            SkyPhase.Night => "night",
-            SkyPhase.Dawn => "dawn",
-            _ => "unknown"
+            SkyPhase.Day => AstraLang.Get("sky-phase-day"),
+            SkyPhase.Dusk => AstraLang.Get("sky-phase-dusk"),
+            SkyPhase.Night => AstraLang.Get("sky-phase-night"),
+            SkyPhase.Dawn => AstraLang.Get("sky-phase-dawn"),
+            _ => AstraLang.Get("sky-phase-unknown")
         };
 
         var next = clock.Phase == SkyPhase.Day
             ? clock.HoursUntilSunset is { } sunset
-                ? $"sunset in {sunset:0.0} h"
-                : "the sun does not set"
+                ? AstraLang.Get("sky-sunset-in", sunset)
+                : AstraLang.Get("sky-no-sunset")
             : clock.HoursUntilSunrise is { } sunrise
-                ? $"sunrise in {sunrise:0.0} h"
-                : "the sun does not rise";
+                ? AstraLang.Get("sky-sunrise-in", sunrise)
+                : AstraLang.Get("sky-no-sunrise");
 
         var timeLine = FormatClockTime(clock.LocalTimeHours, hoursPerDay);
         var universalHours = CelestialMath.GetUniversalSolarTimeHours(totalDays, hoursPerDay);
         if (Math.Abs(clock.LocalTimeHours - universalHours) > 0.05)
         {
-            timeLine += $" ({FormatClockTime(universalHours, hoursPerDay)} world)";
+            timeLine += " " + AstraLang.Get("sky-clock-world", FormatClockTime(universalHours, hoursPerDay));
         }
 
-        return $"{timeLine} — {phase}, sun {clock.SunAltitudeDeg:+0.0;-0.0;0.0}°, {next}";
+        return AstraLang.Get("sky-clock-line", timeLine, phase, clock.SunAltitudeDeg, next);
     }
 
     private static string FormatClockTime(double localTimeHours, double hoursPerDay)
@@ -564,7 +566,7 @@ public sealed class AstrolabePlannerRenderer : IRenderer
         // catalog authors the name it arrives under.
         if (target.Kind == AstrolabeTargetKind.Comet)
         {
-            return $"{target.DisplayName} · comet";
+            return $"{target.DisplayName} · " + AstraLang.Get("kind-comet");
         }
 
         if (target.Kind != AstrolabeTargetKind.Planet)
@@ -574,7 +576,7 @@ public sealed class AstrolabePlannerRenderer : IRenderer
 
         var journal = ConstellationBookService.ReadPlanetJournalOrEmpty(
             ConstellationBookService.FindHeldBook(api.World.Player));
-        return $"{journal.DisplayName(target.SourceId)} · planet";
+        return $"{journal.DisplayName(target.SourceId)} · " + AstraLang.Get("kind-planet");
     }
 
     private IReadOnlyList<AstrolabeTarget> GetCurrentTargets()
@@ -673,7 +675,7 @@ public sealed class AstrolabePlannerRenderer : IRenderer
     /// </remarks>
     private string? FormatAwayComet(AstrolabeTarget target, double forecastTotalDays, int daysPerYear)
         => DaysUntilReturn(target, forecastTotalDays, daysPerYear) is { } days
-            ? $"Away, returns in {FormatReturn(days, daysPerYear)}"
+            ? AstraLang.Get("astrolabe-comet-away", FormatReturn(days, daysPerYear))
             : null;
 
     /// <summary>Null for a comet that is here, and for anything that is not a comet.</summary>
@@ -695,8 +697,8 @@ public sealed class AstrolabePlannerRenderer : IRenderer
     /// </summary>
     private static string FormatReturn(double days, int daysPerYear)
         => days >= daysPerYear * 2
-            ? $"{days / daysPerYear:0.0} years"
-            : $"{days:0} days";
+            ? AstraLang.Get("astrolabe-return-years", days / daysPerYear)
+            : AstraLang.Get("astrolabe-return-days", days);
 
     private bool IsReadingAstrolabe()
     {
@@ -807,19 +809,19 @@ public sealed class AstrolabePlannerRenderer : IRenderer
     {
         if (forecastHours < 0.05)
         {
-            return "Now";
+            return AstraLang.Get("forecast-now");
         }
 
         var days = (int)Math.Floor(forecastHours / hoursPerDay);
         var hours = forecastHours - (days * hoursPerDay);
         if (days == 0)
         {
-            return $"+{hours:0} h";
+            return AstraLang.Get("forecast-hours", hours);
         }
 
         return hours < 0.05
-            ? $"+{days} d"
-            : $"+{days} d {hours:0} h";
+            ? AstraLang.Get("forecast-days", days)
+            : AstraLang.Get("forecast-days-hours", days, hours);
     }
 
     private static int PositiveModulo(int value, int modulus)

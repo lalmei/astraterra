@@ -1,5 +1,6 @@
 using AstraTerra.Astronomy;
 using AstraTerra.Constellations;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Rendering;
 
@@ -59,19 +60,19 @@ public static class StarPlatePages
     {
         var captions = new List<string>
         {
-            $"{Count(ConstellationBookService.CountStars(record), "star")}, "
-            + Count(record.Edges.Count, "line")
+            $"{Count(ConstellationBookService.CountStars(record), "plate-star")}, "
+            + Count(record.Edges.Count, "plate-line")
         };
 
         // Inherited figures, and figures drawn before the book kept who drew them, have nobody to
         // credit — exactly as on the written page, which says nothing rather than "unknown".
         if (!string.IsNullOrWhiteSpace(record.DiscoveredBy))
         {
-            captions.Add($"drawn by {record.DiscoveredBy.Trim()}");
+            captions.Add(AstraLang.Get("constellation-drawn-by", record.DiscoveredBy.Trim()));
         }
 
         return captions;
     }
 
-    private static string Count(int amount, string noun) => $"{amount} {noun}{(amount == 1 ? "" : "s")}";
+    private static string Count(int amount, string key) => AstraLang.Get(amount == 1 ? key + "-one" : key + "-many", amount);
 }

@@ -1,3 +1,6 @@
+
+using AstraTerra.Infrastructure;
+
 namespace AstraTerra.Observation;
 
 /// <summary>How close the plate cut into the instrument is to the ground the observer stands on.</summary>
@@ -93,12 +96,12 @@ public static class AstrolabeCalibrationPolicy
     {
         if (!canSeeSky)
         {
-            return "No sky overhead — step out from under cover to sight the pole.";
+            return AstraLang.Get("astrolabe-no-sky");
         }
 
         return 1.0 - daylightStrength > DarknessFloor
             ? null
-            : "Too bright to sight the pole — wait for dusk.";
+            : AstraLang.Get("astrolabe-too-bright");
     }
 
     public static float Progress(float secondsUsed)
@@ -112,8 +115,8 @@ public static class AstrolabeCalibrationPolicy
     {
         var degrees = Math.Abs(latitudeDeg).ToString(workedOut ? "0" : "0.0");
         return Math.Abs(latitudeDeg) < 0.05
-            ? $"latitude {degrees}°"
-            : $"latitude {degrees}° {(latitudeDeg > 0 ? "N" : "S")}";
+            ? AstraLang.Get("latitude-on-equator", degrees)
+            : AstraLang.Get(latitudeDeg > 0 ? "latitude-of-north" : "latitude-of-south", degrees);
     }
 
     /// <summary>
@@ -125,12 +128,13 @@ public static class AstrolabeCalibrationPolicy
         var fit = Fit(plateLatitudeDeg, observerLatitudeDeg);
         if (fit == AstrolabePlateFit.OnPlate)
         {
-            return $"plate {FormatLatitude(plateLatitudeDeg, workedOut)}";
+            return AstraLang.Get("plate-line", FormatLatitude(plateLatitudeDeg, workedOut));
         }
 
         var drift = DriftDeg(plateLatitudeDeg, observerLatitudeDeg);
-        var bearing = observerLatitudeDeg > plateLatitudeDeg ? "north" : "south";
-        var verdict = fit == AstrolabePlateFit.OffPlate ? ", recut it" : string.Empty;
-        return $"plate {FormatLatitude(plateLatitudeDeg, workedOut)} — you are {drift:0.0}° {bearing} of it{verdict}";
+        var verdict = fit == AstrolabePlateFit.OffPlate ? ", " + AstraLang.Get("plate-recut-it") : string.Empty;
+        return AstraLang.Get("plate-line", FormatLatitude(plateLatitudeDeg, workedOut)) + " — "
+            + AstraLang.Get(observerLatitudeDeg > plateLatitudeDeg ? "plate-drift-north" : "plate-drift-south", drift)
+            + verdict;
     }
 }

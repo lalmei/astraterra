@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Observation;
 
@@ -47,15 +48,15 @@ public sealed record SolarTurnForecast(
         if (latitudeDeg is null || Math.Abs(latitudeDeg.Value) < 0.001)
         {
             return Direction == SolarSolsticeDirection.Northward
-                ? "northern solstice"
-                : "southern solstice";
+                ? AstraLang.Get("solstice-northern")
+                : AstraLang.Get("solstice-southern");
         }
 
         var isNorthernHemisphere = latitudeDeg.Value > 0.0;
         var isNorthwardTurn = Direction == SolarSolsticeDirection.Northward;
         return isNorthernHemisphere == isNorthwardTurn
-            ? "summer solstice"
-            : "winter solstice";
+            ? AstraLang.Get("solstice-summer")
+            : AstraLang.Get("solstice-winter");
     }
 }
 
@@ -151,27 +152,26 @@ public sealed record SolarBandReading(
     {
         if (MarkCount == 0)
         {
-            return "No marks on this rim yet.";
+            return AstraLang.Get("band-no-marks");
         }
 
-        var arc = $"{MarkCount} marks between {LowNotchDeg:0.#}° and {HighNotchDeg:0.#}°, on notches of {NotchDeg:0.#}°";
+        var arc = AstraLang.Get("band-arc", MarkCount, LowNotchDeg, HighNotchDeg, NotchDeg);
         if (!IsComplete)
         {
             var turned = LowConfirmed || HighConfirmed;
             return turned
-                ? $"{arc}. One end has stopped moving; the other has not been found yet."
-                : $"{arc}. The band is still widening.";
+                ? arc + ". " + AstraLang.Get("band-one-end")
+                : arc + ". " + AstraLang.Get("band-widening");
         }
 
         var latitude = LatitudeDeg is { } degrees
-            ? $"{degrees:0.#}° from the equator"
-            : "a latitude this band cannot resolve";
-        var cardinal = Event == SolarEvent.Sunset ? "west" : "east";
+            ? AstraLang.Get("band-latitude", degrees)
+            : AstraLang.Get("band-latitude-unresolved");
         var bearing = CardinalNotchDeg is { } middle
-            ? $" The middle of this band, at {middle:0.#}°, is due {cardinal}."
+            ? " " + AstraLang.Get(Event == SolarEvent.Sunset ? "band-middle-west" : "band-middle-east", middle)
             : string.Empty;
 
-        return $"{arc} — a full turn of the year: {YearDays:0.#} days, {latitude}.{bearing}";
+        return arc + " — " + AstraLang.Get("band-full-year", YearDays, latitude) + bearing;
     }
 }
 
@@ -244,7 +244,7 @@ public sealed class SolarBand
             return new SolarMarkResult(
                 SolarMarkOutcome.WrongPlace,
                 null,
-                "The sun does not set where this disc was scribed. Carry it home, or scribe another.");
+                AstraLang.Get("band-wrong-place"));
         }
 
         if (marks.Any(mark => mark.Day == day && mark.Event == solarEvent))
@@ -252,7 +252,7 @@ public sealed class SolarBand
             return new SolarMarkResult(
                 SolarMarkOutcome.AlreadyMarked,
                 null,
-                "This day is already scratched on that rim.");
+                AstraLang.Get("band-already-marked"));
         }
 
         BoundLatitudeDeg ??= latitudeDeg;
@@ -261,7 +261,7 @@ public sealed class SolarBand
 
         var mark = new SolarMark(day, SolarBandPolicy.Notch(azimuthDeg, NotchDeg), solarEvent);
         marks.Add(mark);
-        return new SolarMarkResult(SolarMarkOutcome.Scratched, mark, $"Scratched at {mark.NotchDeg:0.#}°.");
+        return new SolarMarkResult(SolarMarkOutcome.Scratched, mark, AstraLang.Get("band-scratched", mark.NotchDeg));
     }
 
     /// <summary>What one arc of the rim shows.</summary>

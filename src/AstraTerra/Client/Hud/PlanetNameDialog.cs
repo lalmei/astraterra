@@ -1,4 +1,5 @@
 using Vintagestory.API.Client;
+using AstraTerra.Infrastructure;
 
 namespace AstraTerra.Client.Hud;
 
@@ -40,11 +41,11 @@ public sealed class PlanetNameDialog : GuiDialog
         SingleComposer = capi.Gui
             .CreateCompo("astraterra-name-planet", dialogBounds)
             .AddShadedDialogBG(ElementBounds.Fill, true)
-            .AddDialogTitleBar("Name Wandering Star", () => TryClose())
-            .AddStaticText("A star that does not keep its place", CairoFont.WhiteSmallText(), labelBounds)
+            .AddDialogTitleBar(AstraLang.Get("dlg-name-planet"), () => TryClose())
+            .AddStaticText(AstraLang.Get("dlg-name-planet-label"), CairoFont.WhiteSmallText(), labelBounds)
             .AddTextInput(inputBounds, value => currentName = value, CairoFont.TextInput(), InputKey)
-            .AddButton("Clear", ClearName, clearButtonBounds, EnumButtonStyle.Normal)
-            .AddButton("Save", SaveName, saveButtonBounds, EnumButtonStyle.Normal)
+            .AddButton(AstraLang.Get("dlg-clear"), ClearName, clearButtonBounds, EnumButtonStyle.Normal)
+            .AddButton(AstraLang.Get("dlg-save"), SaveName, saveButtonBounds, EnumButtonStyle.Normal)
             .Compose();
 
         SingleComposer.GetTextInput(InputKey).SetValue(currentName);
