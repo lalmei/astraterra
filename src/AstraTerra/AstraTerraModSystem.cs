@@ -194,6 +194,9 @@ public sealed class AstraTerraModSystem : ModSystem
     {
         config ??= AstraTerraConfigLoader.Load(api);
         clientLongitudeAwareSunInstaller = LongitudeAwareSunInstaller.StartClient(api, config.ApplyServerCalendarDisplay);
+        clientLongitudeAwareSunInstaller.OnDefaultSunShape = config.ApplyServerSunShape;
+        SunShapePatch.Api = api;
+        SunShapePatch.Shape = config.GetSunShape;
         clientLongitudeAwareSunInstaller.SetWorldTilt(worldObliquityDeg);
         clientNearBodyLightInstaller = NearBodyLightInstaller.StartClient(
             api,
@@ -539,6 +542,7 @@ public sealed class AstraTerraModSystem : ModSystem
             config.ServerLocksCalendarDisplay);
         serverLongitudeAwareSunInstaller.SetWorldTilt(worldObliquityDeg);
         serverLongitudeAwareSunInstaller.SetSunGlare(config.ServerSunGlare);
+        serverLongitudeAwareSunInstaller.SetDefaultSunShape(config.ServerDefaultSunShape);
         serverNearBodyLightInstaller = NearBodyLightInstaller.StartServer(
             api,
             config.NearBodyLighting,
@@ -571,6 +575,8 @@ public sealed class AstraTerraModSystem : ModSystem
         FoundSkyDisc.Reset();
         clientLongitudeAwareSunInstaller?.Dispose();
         config?.ApplyServerCalendarDisplay(null, locked: false);
+        config?.ApplyServerSunShape(null);
+        SunShapePatch.Reset();
         serverLongitudeAwareSunInstaller?.Dispose();
         clientNearBodyLightInstaller?.Dispose();
         serverNearBodyLightInstaller?.Dispose();

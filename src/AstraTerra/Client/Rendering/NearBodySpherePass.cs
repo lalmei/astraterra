@@ -16,6 +16,7 @@ internal sealed class NearBodySpherePass(ICoreClientAPI api, NearBodyCatalog cat
     private MeshRef? quad;
     private MeshRef? annulus;
     private LoadedTexture? bands;
+    private int sunTexture;
     private IShaderProgram? shader;
     private bool reported;
 
@@ -72,6 +73,8 @@ internal sealed class NearBodySpherePass(ICoreClientAPI api, NearBodyCatalog cat
             }
         }
         quad = api.Render.UploadMesh(GlobeMesh());
+        // The game's cached sun texture, the one it draws the sun with; 0 if it is missing.
+        sunTexture = api.Render.GetOrLoadTexture(new Vintagestory.API.Common.AssetLocation("environment/sun.png"));
     }
 
     public void Draw(List<PlacedNearBody> visible, List<NearBodyShadows> system,
@@ -91,6 +94,11 @@ internal sealed class NearBodySpherePass(ICoreClientAPI api, NearBodyCatalog cat
             program.Uniform("sunDir", sun.X, sun.Y, sun.Z);
             program.BindTexture2D("ringTex", bands?.TextureId ?? textures[visible[0].Body.Id].TextureId, 1);
             program.Uniform("ring", 0f, 0f, 0f, 0f);
+            // Whatever the game drew the sun with this frame, so a round sun is hidden as a disc.
+            var drawnSun = SunShapePatch.CurrentTexture > 0 ? SunShapePatch.CurrentTexture : sunTexture;
+            program.Uniform("sunShape", drawnSun > 0 ? 1 : 0);
+            if (drawnSun > 0) program.BindTexture2D("sunTex", drawnSun, 2);
+            SetSky(program);
             NearBodyShadows parent = default;
             foreach (var owner in system)
             {
@@ -125,6 +133,30 @@ internal sealed class NearBodySpherePass(ICoreClientAPI api, NearBodyCatalog cat
         {
             program.Stop();
         }
+    }
+
+    // The game keeps the sky's daylight out of the public API; without it the
+    // bite falls back to the body's dark night side.
+    private static readonly HarmonyLib.AccessTools.FieldRef<DefaultShaderUniforms, float>? SkyDaylight =
+        HarmonyLib.AccessTools.DeclaredField(typeof(DefaultShaderUniforms), "SkyDaylight") is null
+            ? null
+            : HarmonyLib.AccessTools.FieldRefAccess<DefaultShaderUniforms, float>("SkyDaylight");
+
+    /// <summary>The values the game paints its sky with, so a bite in the sun takes the sky's colour.</summary>
+    private void SetSky(IShaderProgram program)
+    {
+        var uniforms = api.Render.ShaderUniforms;
+        var known = SkyDaylight is not null && uniforms.SkyTextureId > 0 && uniforms.GlowTextureId > 0;
+        program.Uniform("skyKnown", known ? 1 : 0);
+        if (!known) return;
+        var ambient = api.Ambient;
+        var fog = ambient.BlendedFogColor;
+        program.BindTexture2D("skyTex", uniforms.SkyTextureId, 3);
+        program.BindTexture2D("glowTex", uniforms.GlowTextureId, 4);
+        program.Uniform("skyLook", SkyDaylight!(uniforms), uniforms.SunsetMod, uniforms.PlayerToSealevelOffset,
+            ambient.BlendedFogMin + Math.Max(ambient.BlendedFogDensity * 120f - 0.12f, 0f));
+        program.Uniform("skyFog", fog.R, fog.G, fog.B, fog.A);
+        program.Uniform("flatFog", uniforms.FlagFogDensity, uniforms.FlatFogStartYPos);
     }
 
     private static void SetWeather(IShaderProgram program, NearBodyWeather? weather, double days)

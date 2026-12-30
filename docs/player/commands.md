@@ -227,6 +227,20 @@ picture changes, or is left alone.
 
 The choice takes effect at once and is saved as `MoonArt` in `ModConfig/astraterra.json`.
 
+## The Sun's Shape
+
+```text
+.stars sun square
+.stars sun round
+```
+
+`square` is Vintage Story's own sun and the default. `round` draws a disc of the same size and glow,
+which matches the moon and the near bodies beside it. The sun's place, its light and the length of
+an eclipse are the same either way; a body passing in front of it hides the shape that is drawn.
+
+A server can set the shape every player starts with (`ServerDefaultSunShape`). Your own choice
+replaces it from then on, and is saved as `SunShape` in `ModConfig/astraterra.json`.
+
 ## Recovery And Debug Commands
 
 ```text

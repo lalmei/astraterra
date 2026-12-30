@@ -24,6 +24,43 @@ public sealed class AstraTerraConfig
     public string MoonArt { get; set; } = MoonArtStyleParser.DefaultValue;
 
     /// <summary>
+    /// How the sun is drawn: <c>square</c>, Vintage Story's own, or <c>round</c>, a disc of the same
+    /// size. Defaults to the square.
+    /// </summary>
+    public string SunShape { get; set; } = SunShapeParser.SquareValue;
+
+    /// <summary>
+    /// True once the player has picked a sun shape with <c>.stars sun</c>. Until then a server's
+    /// <see cref="ServerDefaultSunShape"/> takes the place of <see cref="SunShape"/>.
+    /// </summary>
+    public bool SunShapeChosen { get; set; }
+
+    /// <summary>
+    /// Server only: the sun shape every client starts with until its player picks one. Empty, the
+    /// default, leaves each client on its own <see cref="SunShape"/>.
+    /// </summary>
+    public string ServerDefaultSunShape { get; set; } = string.Empty;
+
+    // Session state, like the calendar's: saving another setting must not write a server's default
+    // into the player's file.
+    private Config.SunShape? sessionSunShape;
+
+    /// <summary>Takes the server's default shape for this session, or clears it with null.</summary>
+    public void ApplyServerSunShape(string? value)
+        => sessionSunShape = SunShapeParser.TryParse(value, out var shape) && !SunShapeChosen ? shape : null;
+
+    /// <summary>The player's own choice, which replaces the server's default from now on.</summary>
+    public void ChooseSunShape(Config.SunShape shape)
+    {
+        sessionSunShape = null;
+        SunShape = SunShapeParser.ToConfigValue(shape);
+        SunShapeChosen = true;
+    }
+
+    public Config.SunShape GetSunShape()
+        => sessionSunShape ?? SunShapeParser.ParseOrDefault(SunShape);
+
+    /// <summary>
     /// How much of Vintage Story's own date and hour the character panel keeps showing. Defaults to
     /// showing all of it; the disc only becomes an instrument once this is turned down.
     /// </summary>

@@ -45,6 +45,16 @@ public sealed class LongitudeAwareSunConfigPacket
     /// <summary>Whether the client must keep <see cref="DefaultCalendarDisplay"/> whatever its player asks.</summary>
     [ProtoMember(4)]
     public bool DefaultCalendarDisplayLocked;
+
+    /// <summary>
+    /// The sun shape a client uses until its player picks one, or null to leave clients alone.
+    /// </summary>
+    /// <remarks>
+    /// A display choice only, carried here for the same reason as the calendar's. A client that does
+    /// not know the field ignores it.
+    /// </remarks>
+    [ProtoMember(7)]
+    public string? DefaultSunShape;
 }
 
 public enum SunDelegateUpdateKind
@@ -309,6 +319,7 @@ public sealed class LongitudeAwareSunInstaller : IDisposable
     private bool serverWorldTiltEnabled = true;
     private string? serverDefaultCalendarDisplay;
     private bool serverCalendarDisplayLocked;
+    private string? serverDefaultSunShape;
     private Action<string?, bool>? onDefaultCalendarDisplay;
     private bool disposed;
     private bool waitingWarningLogged;
@@ -394,6 +405,13 @@ public sealed class LongitudeAwareSunInstaller : IDisposable
     /// <summary>Sets the server policy sent to each joining player. Defaults to off.</summary>
     public void SetSunGlare(bool enabled) => serverSunGlareEnabled = enabled;
 
+    /// <summary>Sets the sun shape each joining player starts with; empty or null sends none.</summary>
+    public void SetDefaultSunShape(string? shape)
+        => serverDefaultSunShape = string.IsNullOrWhiteSpace(shape) ? null : shape;
+
+    /// <summary>Client side: receives the server's default sun shape, null when it sent none.</summary>
+    public Action<string?>? OnDefaultSunShape { get; set; }
+
     /// <summary>
     /// Hands this side the world's axial tilt in degrees, or null to keep Earth's. A generated moon
     /// world's tilt is its parent giant's; every other world passes null.
@@ -446,6 +464,7 @@ public sealed class LongitudeAwareSunInstaller : IDisposable
             packet.Enabled,
             packet.WorldTiltEnabled);
         onDefaultCalendarDisplay?.Invoke(packet.DefaultCalendarDisplay, packet.DefaultCalendarDisplayLocked);
+        OnDefaultSunShape?.Invoke(packet.DefaultSunShape);
     }
 
     private void OnPlayerNowPlaying(IServerPlayer player)
@@ -457,7 +476,8 @@ public sealed class LongitudeAwareSunInstaller : IDisposable
                 Enabled = serverEnabled,
                 WorldTiltEnabled = serverWorldTiltEnabled,
                 DefaultCalendarDisplay = serverDefaultCalendarDisplay,
-                DefaultCalendarDisplayLocked = serverCalendarDisplayLocked
+                DefaultCalendarDisplayLocked = serverCalendarDisplayLocked,
+                DefaultSunShape = serverDefaultSunShape
             },
             player);
     }
