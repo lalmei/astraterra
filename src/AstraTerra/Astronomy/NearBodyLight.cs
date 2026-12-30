@@ -157,6 +157,19 @@ public static class NearBodyLight
     public const double SunAngularDiameterDeg = 0.53;
 
     /// <summary>
+    /// The width the giant's eclipse light is spread over: the sun the game draws, not the real one.
+    /// </summary>
+    /// <remarks>
+    /// The game draws its sun as a 256-pixel quad scaled by 0.04 at 50 blocks, and the opaque core
+    /// of its texture is 96 of those pixels: about 4.4 degrees across. Worked out on the physical
+    /// half degree, the light fell from full to the refraction floor in about two game minutes
+    /// while the drawn sun was still mostly in view, and came back as abruptly. Spread over the
+    /// drawn disc, the ground darkens while the player watches the giant's limb cover the sun.
+    /// Shadows and the smaller casters keep <see cref="SunAngularDiameterDeg"/>.
+    /// </remarks>
+    public const double EclipseLightSunDiameterDeg = 4.4;
+
+    /// <summary>
     /// What the giant is doing to the light, from where it and the sun are standing.
     /// </summary>
     /// <param name="source">The giant, or null on a world that has none.</param>
@@ -175,7 +188,7 @@ public static class NearBodyLight
         }
 
         var separationDeg = SeparationDeg(giantDirection, sunDirection);
-        var obscuration = Obscuration(separationDeg, source.AngularDiameterDeg, SunAngularDiameterDeg);
+        var obscuration = Obscuration(separationDeg, source.AngularDiameterDeg, EclipseLightSunDiameterDeg);
 
         // The giant's own night is the observer's too. When the moon is inside the giant's shadow
         // the giant is between the observer and the sun -- which is the same alignment as the

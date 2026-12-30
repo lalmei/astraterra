@@ -143,14 +143,18 @@ public sealed class NearBodyShadowTests
         {
             EclipseGeometry = new NearBodyCatalog(1, true, [parent, moon])
         };
-        double At(double radius)
+        var globeOnly = source with { EclipseGeometry = null };
+        double For(NearBodyLightSource light, double radius)
         {
             var ray = Vector3.Normalize(body.Center + (float)radius * body.Radius * body.Major);
-            return NearBodyLightController.IlluminationFor(source, 35, 0, 0, 360, 24,
+            return NearBodyLightController.IlluminationFor(light, 35, 0, 0, 360, 24,
                 new SkyDirection(ray.X, ray.Y, ray.Z)).SolarObscuration;
         }
+        double At(double radius) => For(source, radius);
         Assert.Equal(1, At(0));
-        Assert.Equal(0, At(1.12));
+        // In the hole the ring adds nothing: what is left is the globe's own limb, which the eclipse
+        // light spreads over the sun the game draws.
+        Assert.Equal(For(globeOnly, 1.12), At(1.12), 6);
         Assert.InRange(At(1.6), .70, .76);
         Assert.Equal(0, At(2.7));
         var sight = NearBodyRenderModel.Place(moon, 0, 35, 0, Sun)!;

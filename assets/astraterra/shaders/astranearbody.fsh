@@ -12,12 +12,21 @@ layout(location = 3) out vec4 outGPosition;
 
 uniform sampler2D surfaceTex;
 uniform sampler2D ringTex;
+uniform sampler2D sunTex; // the game's own sun texture
+uniform int sunShape;     // 1 when sunTex is bound
+uniform sampler2D skyTex;  // the game's sky colours, by sun height and view height
+uniform sampler2D glowTex; // the game's glow around the sun, by sun height and distance
+uniform int skyKnown;      // 1 when both sky textures are bound
+uniform vec4 skyLook;      // sky daylight, sunset shift, eye height above sea level, base fog
+uniform vec4 skyFog;       // fog colour
+uniform vec2 flatFog;      // flat fog density and start height
 uniform vec4 body;
 uniform vec3 rightAxis;
 uniform vec3 upAxis;
 uniform vec3 pole;
 uniform vec3 sunDir;
 uniform vec4 material; // brightness, horizon fade, daylight, spin in turns
+uniform float eclipse;  // share of the sun covered for the observer, 0 to 1
 uniform float discFraction;
 uniform int mapped;
 uniform int ringPass;
@@ -146,6 +155,48 @@ vec3 clouds(vec2 uv, vec2 dx, vec2 dy) {
     return mix(colour,stormTint,tint)*(1.0+crest);
 }
 
+// How much of the sun the game draws lies along this ray, 0 to 1. The game
+// draws the sun as a 256-pixel quad scaled by 0.04 at 50 blocks, turned to
+// face the eye with one edge level, so its half-width on the tangent plane
+// is 5.12/50. Reading the texture's own alpha makes a body cover exactly the
+// shape that is drawn, rather than a disc around it.
+float drawnSun(vec3 ray) {
+    float d = dot(ray,sunDir);
+    if (d <= 0.0) return 0.0;
+    if (sunShape == 0) return smoothstep(.997564,.998441,d);
+    vec3 right = normalize(vec3(sunDir.z,0.0,-sunDir.x)+vec3(1e-6,0.0,0.0));
+    vec3 up = cross(sunDir,right);
+    vec2 st = vec2(dot(ray,right),dot(ray,up))/d/(2.0*.1024)+.5;
+    if (any(lessThan(st,vec2(0.0))) || any(greaterThan(st,vec2(1.0)))) return 0.0;
+    return texture(sunTex,st).a;
+}
+
+// The sky the game paints along this ray, without the sun quad: its colour
+// by sun height and view height, the glow around the sun, then fog and dusk
+// the way the sky dome mixes them. It leaves out the dither noise and the
+// small horizon fog ripples, which matter little up where the sun is seen.
+vec3 skyBehind(vec3 ray) {
+    vec3 view = normalize(ray*250.0+vec3(0.0,.25*skyLook.z,0.0));
+    float u = (sunDir.y+1.0)/2.0;
+    float near = 1.0-clamp(distance(ray,sunDir)/6.0,0.0,1.0);
+    vec4 glow = texture(glowTex,vec2(clamp(u-2.0*skyLook.y,0.0,1.0),1.0-near));
+    vec3 colour = texture(skyTex,vec2(u,pow(max(0.0,1.0-view.y),.25))).rgb;
+    colour = colour*(1.0-glow.a)+glow.rgb*glow.a;
+    float start = flatFog.x < 0.0 ? flatFog.y+.55*skyLook.z : 0.0;
+    float fog = clamp(max(skyLook.w,1.0-1.0/exp((ray.y*250.0-start)*flatFog.x)),0.0,1.0);
+    colour = mix(colour,skyFog.rgb,fog);
+    colour = mix(colour,skyFog.rgb,1.0-clamp(skyLook.x,0.0,1.0));
+#ifdef GODRAYS
+#if GODRAYS > 0
+    colour *= 1.0-clamp(view.y/4.0+(near/2.0-.3),0.0,.5)*.4*(1.0-fog);
+#endif
+#endif
+    return colour;
+}
+
+// Share of the drawn sun this fragment of a globe hides, set by drawGlobe.
+float sunHidden = 0.0;
+
 vec4 drawGlobe(vec3 ray, float pixel) {
     float distanceToBody = length(body.xyz);
     vec3 toward = -body.xyz/distanceToBody;
@@ -196,7 +247,13 @@ vec4 drawGlobe(vec3 ray, float pixel) {
     float light = material.x*(.055+.945*lit*diffuse);
     float sky = .45*material.z;
     float opacity = clamp((1.45*light-sky)/(1.0-sky)+1.0-material.z,0.,1.);
-    if(dot(ray,sunDir)>.999988) opacity=1.0;
+    // Through an eclipse a dim limb comes in with the covered share of the
+    // sun, as the light goes, instead of only once the sky is mostly dark.
+    opacity = max(opacity,clamp(eclipse,0.0,1.0));
+    // A daylit sky lets a dim limb fade out, but not in front of the sun:
+    // where the drawn sun lies behind it, the body hides it (see main), so
+    // the sun is bitten by the limb instead of shining through.
+    sunHidden = coverage*material.y*drawnSun(ray);
     vec3 colour = albedo*light;
     float alpha = coverage*opacity;
     if (shell > 0.0 && cosine > -.18 && lit > 0.0) {
@@ -228,6 +285,15 @@ void main() {
     float pixel = max(length(dFdx(ray)),length(dFdy(ray)));
     if (ringPass == 0) outColor = drawGlobe(ray,pixel);
     else outColor = drawRing(ray,pixel);
+    if (sunHidden > 0.0) {
+        // The body hides the sun but not the air in front of it, so the bite
+        // takes the body as it is seen against the sky elsewhere: the body
+        // over the sky, painted opaque on top of the sun.
+        float a = outColor.a;
+        float hidden = (1.0-a)*sunHidden;
+        vec3 behind = skyKnown != 0 ? skyBehind(ray) : vec3(0.0);
+        outColor = vec4((outColor.rgb*a+behind*hidden)/max(1e-4,a+hidden),a+hidden);
+    }
     if (outColor.a < .001) discard;
     outGlow = vec4(0,0,0,outColor.a);
 #if SSAOLEVEL > 0

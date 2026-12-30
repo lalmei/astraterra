@@ -15,6 +15,10 @@ public readonly record struct NearBodyIlluminationCacheKey(
             (long)Math.Floor(totalDays / NearBodyLightController.CacheQuantumDays),
             (long)Math.Floor(x / NearBodyLightController.CacheQuantumBlocks),
             (long)Math.Floor(z / NearBodyLightController.CacheQuantumBlocks));
+
+    /// <summary>The key for one time bucket, numbered as <see cref="From"/> numbers them.</summary>
+    public static NearBodyIlluminationCacheKey ForBucket(long timeBucket, double x, double z)
+        => From(0.0, x, z) with { TimeBucket = timeBucket };
 }
 
 /// <summary>Optional counters for a bounded near-body illumination cache.</summary>

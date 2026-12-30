@@ -183,6 +183,24 @@ public sealed class NearBodyLightPatchHost
         }
     }
 
+    /// <summary>
+    /// How much of the sun is covered where the player stands, 0 with no giant or no eclipse.
+    /// </summary>
+    /// <remarks>
+    /// The same cached answer the player's light is worked out from, so a body drawn against the
+    /// darkening sky and the light on the ground move together.
+    /// </remarks>
+    public static double ObserverSolarObscuration(IGameCalendar? calendar)
+    {
+        if (controller is not { IsActive: true } active || calendar is null)
+        {
+            return 0.0;
+        }
+
+        var (x, z) = active.ObserverPosition();
+        return active.IlluminationAt(calendar, x, z).SolarObscuration;
+    }
+
     private static System.Action<object, float>? dayLightSetter;
     private static System.Func<object, object?>? dayLightGetter;
 

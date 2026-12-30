@@ -169,6 +169,33 @@ public sealed class NearBodyLightControllerTests
     }
 
     /// <summary>
+    /// The eclipse light runs across the width of the sun the game draws, so the day goes down
+    /// while the drawn sun is being covered rather than in the moment the real one is.
+    /// </summary>
+    [Fact]
+    public void The_Eclipse_Light_Spans_The_Drawn_Sun()
+    {
+        const double giantDeg = 19.5;
+        var giant = new NearBodyLightSource(giantDeg, 0.0, 0.0, 0.52);
+        var half = NearBodyLight.EclipseLightSunDiameterDeg * 0.5;
+        double At(double separationDeg)
+        {
+            var radians = separationDeg * Math.PI / 180.0;
+            return NearBodyLight.Illumination(
+                giant,
+                new SkyDirection(0.0, 1.0, 0.0),
+                90.0,
+                new SkyDirection(Math.Sin(radians), Math.Cos(radians), 0.0)).SolarObscuration;
+        }
+
+        Assert.Equal(0.0, At((giantDeg * 0.5) + half + 0.01), 6);
+        Assert.Equal(1.0, At((giantDeg * 0.5) - half - 0.01), 6);
+        Assert.Equal(0.5, At(giantDeg * 0.5), 6);
+        Assert.InRange(At((giantDeg * 0.5) + 1.0), 0.1, 0.4);
+        Assert.InRange(At((giantDeg * 0.5) - 1.0), 0.6, 0.9);
+    }
+
+    /// <summary>
     /// A controller with no giant is the identity, which is what a planet world and a switched-off
     /// server both get.
     /// </summary>

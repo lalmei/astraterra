@@ -188,19 +188,23 @@ public sealed class NearBodyIlluminationCacheTests
     }
 
     [Fact]
-    public void Controller_Captures_One_Sample_And_Caches_Illumination_Not_Vanilla_Combination()
+    public void Controller_Samples_Bucket_Edges_And_Caches_Illumination_Not_Vanilla_Combination()
     {
         var giant = new NearBodyLightSource(19.5, 30.0, 0.0, 0.52);
         var sun = new SkyDirection(0.0, -1.0, 0.0);
-        var expected = NearBodyLightController.IlluminationFor(
+        const double moment = 42.1255;
+        var position = moment / NearBodyLightController.CacheQuantumDays;
+        var bucket = (long)Math.Floor(position);
+        NearBodyIllumination At(long edge) => NearBodyLightController.IlluminationFor(
             giant,
             latitudeDeg: 12.0,
             longitudeDeg: 15.0,
-            totalDays: 42.125,
+            totalDays: edge * NearBodyLightController.CacheQuantumDays,
             daysPerYear: 360,
             hoursPerDay: 24.0,
             sunDirection: sun);
-        var calendar = TestCalendar.Create(totalDays: 42.125, sunDirection: sun);
+        var expected = NearBodyLightController.Blend(At(bucket), At(bucket + 1), position - bucket);
+        var calendar = TestCalendar.Create(totalDays: moment, sunDirection: sun);
         calendar.LatitudeDegrees = 12.0;
         calendar.MutateTotalDaysDuringSunCall = 999.0;
         var world = TestWorld.Create(calendar.Proxy);
@@ -209,21 +213,55 @@ public sealed class NearBodyIlluminationCacheTests
         controller.SetSource(giant);
 
         var actual = controller.IlluminationAt(calendar.Proxy, x: 15.0, z: 12.0);
-        Assert.Equal(expected, actual);
-        Assert.Equal(1, calendar.SunPositionCalls);
-        Assert.Equal(42.125, calendar.SunPositionTotalDays);
+        Assert.Equal(expected.PlanetshineStrength, actual.PlanetshineStrength, 12);
+        Assert.Equal(expected.SolarObscuration, actual.SolarObscuration, 12);
 
-        // The calendar changes after the sample. It remains inside the original time bucket, so a
-        // warm query must use the captured key and answer without sampling the game again.
-        calendar.TotalDays = 42.125 + 0.0001;
-        Assert.Equal(actual, controller.IlluminationAt(calendar.Proxy, x: 15.0, z: 12.0));
-        Assert.Equal(1, calendar.SunPositionCalls);
+        // One sample at each edge of the bucket, each at the edge's own time rather than at the
+        // moment that asked or at whatever the calendar says once the sun has been read.
+        Assert.Equal(2, calendar.SunPositionCalls);
+        Assert.Equal((bucket + 1) * NearBodyLightController.CacheQuantumDays, calendar.SunPositionTotalDays, 12);
+
+        // The calendar moves on inside the same bucket: both edges are cached, so the game is not
+        // sampled again.
+        calendar.TotalDays = moment + 0.0001;
+        controller.IlluminationAt(calendar.Proxy, x: 15.0, z: 12.0);
+        Assert.Equal(2, calendar.SunPositionCalls);
 
         // The cache stores illumination. Each caller's current vanilla value is still combined
         // independently after the same cached answer is retrieved.
         var dark = controller.Apply(calendar.Proxy, 15.0, 12.0, 0.0f);
         var dim = controller.Apply(calendar.Proxy, 15.0, 12.0, 0.75f);
         Assert.NotEqual(dark, dim);
+    }
+
+    [Fact]
+    public void Controller_Light_Has_No_Step_At_A_Bucket_Edge()
+    {
+        var giant = new NearBodyLightSource(19.5, 30.0, 0.0, 0.52);
+        var calendar = TestCalendar.Create(totalDays: 0.0, sunDirection: new SkyDirection(0.0, 1.0, 0.0));
+        calendar.SunAt = days =>
+        {
+            var turn = days * 2.0 * Math.PI;
+            return new SkyDirection(Math.Cos(turn), Math.Sin(turn), 0.0);
+        };
+        var controller = new NearBodyLightController();
+        controller.Bind(TestWorld.Create(calendar.Proxy).Proxy, _ => 0.0);
+        controller.SetSource(giant);
+        const double edge = 10.3;
+
+        double At(double days)
+        {
+            calendar.TotalDays = days;
+            return controller.IlluminationAt(calendar.Proxy, 0.0, 0.0).PlanetshineStrength;
+        }
+
+        var early = At(edge - (0.5 * NearBodyLightController.CacheQuantumDays));
+        var before = At(edge - 1e-9);
+        var after = At(edge + 1e-9);
+        var late = At(edge + (0.5 * NearBodyLightController.CacheQuantumDays));
+
+        Assert.NotEqual(early, late);
+        Assert.Equal(before, after, 6);
     }
 
     [Fact]
@@ -300,6 +338,7 @@ public sealed class NearBodyIlluminationCacheTests
         public double SunPositionTotalDays { get; private set; }
         public double LatitudeDegrees { get; set; }
         public double? MutateTotalDaysDuringSunCall { get; set; }
+        public System.Func<double, SkyDirection>? SunAt { get; set; }
 
         public static TestCalendar Create(double totalDays, SkyDirection sunDirection)
         {
@@ -333,7 +372,10 @@ public sealed class NearBodyIlluminationCacheTests
                 TotalDays = replacement;
             }
 
-            return new Vec3f((float)SunDirection.X, (float)SunDirection.Y, (float)SunDirection.Z);
+            var sun = SunAt is { } moving && double.IsFinite(SunPositionTotalDays)
+                ? moving(SunPositionTotalDays)
+                : SunDirection;
+            return new Vec3f((float)sun.X, (float)sun.Y, (float)sun.Z);
         }
     }
 

@@ -335,9 +335,43 @@ public sealed class NearBodyLightController
     }
 
     /// <summary>Where the giant is and what it is doing, for this place and this moment.</summary>
+    /// <remarks>
+    /// The cache holds one answer per time bucket, worked out at the bucket's start, and this
+    /// blends the two buckets either side of the moment. Read straight from one bucket, the light
+    /// moved in steps of a thousandth of a day, which is a visible jump whenever it is changing
+    /// fast -- through an eclipse it was most of the partial phase in one step.
+    /// </remarks>
     public NearBodyIllumination IlluminationAt(IGameCalendar calendar, double x, double z)
     {
         ArgumentNullException.ThrowIfNull(calendar);
+        var totalDays = calendar.TotalDays;
+        var position = totalDays / CacheQuantumDays;
+        var bucket = (long)Math.Floor(position);
+        var fraction = Math.Clamp(position - bucket, 0.0, 1.0);
+        var before = SampleBucket(calendar, bucket, x, z);
+        return fraction <= 0.0
+            ? before
+            : Blend(before, SampleBucket(calendar, bucket + 1, x, z), fraction);
+    }
+
+    /// <summary>Linear blend between two answers, 0 giving the first and 1 the second.</summary>
+    public static NearBodyIllumination Blend(NearBodyIllumination from, NearBodyIllumination to, double t)
+    {
+        if (from == to)
+        {
+            return from;
+        }
+
+        t = Math.Clamp(t, 0.0, 1.0);
+        return new NearBodyIllumination(
+            from.PlanetshineStrength + ((to.PlanetshineStrength - from.PlanetshineStrength) * t),
+            from.SolarObscuration + ((to.SolarObscuration - from.SolarObscuration) * t));
+    }
+
+    // One bucket's answer, worked out at the bucket's start so that neighbouring buckets blend
+    // into each other whichever moment first asked for them.
+    private NearBodyIllumination SampleBucket(IGameCalendar calendar, long bucket, double x, double z)
+    {
         NearBodyLightSource? giant;
         IWorldAccessor? boundWorld;
         System.Func<double, double>? longitude;
@@ -359,8 +393,8 @@ public sealed class NearBodyLightController
             giant = source;
             boundWorld = world;
             longitude = longitudeOf;
-            totalDays = calendar.TotalDays;
-            key = NearBodyIlluminationCacheKey.From(totalDays, x, z);
+            totalDays = bucket * CacheQuantumDays;
+            key = NearBodyIlluminationCacheKey.ForBucket(bucket, x, z);
             if (illuminationCache.TryGet(key, out var cached))
             {
                 return cached;
