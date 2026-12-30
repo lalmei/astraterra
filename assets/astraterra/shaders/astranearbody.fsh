@@ -181,13 +181,20 @@ vec4 drawGlobe(vec3 ray, float pixel) {
         ? air.w*(1.0-smoothstep(1.0,1.014+aa,dist)) : 0.0;
     if (coverage <= 0.0 && shell <= 0.0) discard;
     float lit = ringLight(point);
+    // Share of this pixel a nearer body covers. By day both are see-through,
+    // so the nearer one hides this one; at night it is opaque and needs no cut.
+    float front = 0.0;
     for(int i=0; i<count; ++i) {
-        // Opaque nighttime moons already cover the globe. A second cut at
-        // their antialiased edge would show sky through the contact.
         if (material.z>0.0) {
             float z;
             float edge = limb(ray,casters[i],z);
-            if (z>0.0 && z<along && edge < -pixel*z*.6) discard;
+            if (z>0.0 && z<along) {
+                // The same antialiased edge the nearer body is drawn with.
+                float w = pixel*z*.6;
+                float cover = 1.0-smoothstep(-w,w,edge);
+                if (cover >= 1.0) discard;
+                front = 1.0-(1.0-front)*(1.0-cover);
+            }
         }
         lit *= transmission(point,casters[i],pixel*distanceToBody);
     }
@@ -216,7 +223,11 @@ vec4 drawGlobe(vec3 ray, float pixel) {
         float reflected = max(0.0,dot(normal,bounce.xyz))*bounce.w*(1.0-diffuse*lit);
         colour += albedo*mix(vec3(1),air.rgb,.68)*reflected;
     }
-    return vec4(colour,alpha*material.y);
+    // Fade out under the nearer body's edge as it comes in, so the two
+    // see-through layers never stack into a dark outline at the contact.
+    // Exact when both have the same opacity, as two night sides by day have.
+    float a = alpha*material.y;
+    return vec4(colour,a*(1.0-front)/max(1e-4,1.0-front*a));
 }
 
 void main() {
