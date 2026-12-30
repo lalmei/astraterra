@@ -169,6 +169,13 @@ public sealed class MoonDiscRenderer : IRenderer
         var shader = render.StandardShader;
         var daylight = (float)SkyDaylight.Read(api);
 
+        // The air in front of the moon: dimmer and redder low down, veiled by the weather and more
+        // by day near the horizon. The sun's cut-out is left alone: it hides sunlight, not the moon.
+        var altitudeDeg = Math.Asin(Math.Clamp(direction.Y, -1.0, 1.0)) * 180.0 / Math.PI;
+        var look = SkyAtmospherePolicy.ServerEnabled
+            ? SkyAtmosphere.LookAt(altitudeDeg, SkyAirReader.Read(api))
+            : AtmosphereLook.None;
+
         render.GlDisableCullFace();
         render.GLDisableDepthTest();
         render.GLDepthMask(false);
@@ -202,7 +209,7 @@ public sealed class MoonDiscRenderer : IRenderer
             if (daylight < 1f)
             {
                 render.GlToggleBlend(true, EnumBlendMode.Standard);
-                shader.RgbaTint = new Vec4f(1f, 1f, 1f, 1f - daylight);
+                shader.RgbaTint = new Vec4f(look.Red, look.Green, look.Blue, (1f - daylight) * look.Opacity);
                 render.RenderMesh(mesh);
             }
 
@@ -219,7 +226,11 @@ public sealed class MoonDiscRenderer : IRenderer
             if (daylight > 0f)
             {
                 render.GlToggleBlend(true, EnumBlendMode.Glow);
-                shader.RgbaTint = new Vec4f(1f, 1f, 1f, daylight);
+                shader.RgbaTint = new Vec4f(
+                    look.Red * look.Opacity,
+                    look.Green * look.Opacity,
+                    look.Blue * look.Opacity,
+                    daylight);
                 render.RenderMesh(mesh);
             }
         }

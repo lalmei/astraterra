@@ -237,6 +237,11 @@ public static class SkyStarSunMoonRenderer
     // a clear starry sky over a dark night. Clouds are not counted: they are drawn after the sky and
     // cover it themselves.
     private static float fogOpacity = 1f;
+
+    // The air above the player this frame. The game's cloud layer, drawn after the sky, lets a
+    // bright body shine through its thin parts, so planets take the cloud veil as well as the fog;
+    // the faint stars do not need it.
+    private static SkyAir skyAir = SkyAir.ClearNight;
     private static readonly Vec4f ScratchLight = new(1f, 1f, 1f, 1f);
 
     // The fog the sky is drawn under, which is none. Black rather than white so that the one term
@@ -969,7 +974,8 @@ public static class SkyStarSunMoonRenderer
         var faintStarAngularScale = sextantField * StarBillboardSizing.CalculateFaintStarAngularScale(useTelescopeSprites, fovMultiplier);
         var planetAngularScale = sextantField * StarBillboardSizing.CalculatePlanetAngularScale(useTelescopeSprites, fovMultiplier);
         var drawnCount = 0;
-        fogOpacity = SkyWeather.FogOpacity(SkyAirReader.Read(clientApi));
+        skyAir = SkyAirReader.Read(clientApi);
+        fogOpacity = SkyWeather.FogOpacity(skyAir);
         var smallestDrawnSize = double.MaxValue;
         var largestDrawnSize = 0.0;
         var modelMatrixBuffer = new float[16];
@@ -1037,7 +1043,7 @@ public static class SkyStarSunMoonRenderer
                 // star's glow and its core sit in different meshes.
                 drawnCount += DrawBillboardBatch(clientApi, shader, brightStarMesh, BrightStarBillboards.Count, brightStarTextureId, starResidualRotation, modelMatrixBuffer, fogOpacity);
                 drawnCount += DrawBillboardBatch(clientApi, shader, faintStarMesh, FaintStarBillboards.Count, dimStarTextureId, starResidualRotation, modelMatrixBuffer, fogOpacity);
-                drawnCount += DrawBillboardBatch(clientApi, shader, planetMesh, PlanetBillboards.Count, planetTextureId, starResidualRotation, modelMatrixBuffer, fogOpacity);
+                drawnCount += DrawBillboardBatch(clientApi, shader, planetMesh, PlanetBillboards.Count, planetTextureId, starResidualRotation, modelMatrixBuffer, SkyAtmospherePolicy.ServerEnabled ? SkyAtmosphere.WeatherOpacity(skyAir) : fogOpacity);
 
                 for (var index = 0; index < visibleStars.Count; index++)
                 {
@@ -1351,7 +1357,15 @@ public static class SkyStarSunMoonRenderer
                 continue;
             }
 
-            var alpha = (float)Math.Clamp(planet.Brightness * behindGlobe, 0.0, 1.0);
+            // The air at the planet's altitude: dimmer and redder low down, veiled more by day. The
+            // weather is left to the batch's uniform, so a passing cloud does not rebuild the mesh.
+            var look = SkyAtmospherePolicy.ServerEnabled
+                ? SkyAtmosphere.LookAt(planet.AltitudeDeg, new SkyAir(1.0 - naturalDarkness, 0.0, 1.0))
+                : AtmosphereLook.None;
+            var alpha = (float)Math.Clamp(planet.Brightness * behindGlobe * look.Opacity, 0.0, 1.0);
+            var tintR = planet.TintR * look.Red;
+            var tintG = planet.TintG * look.Green;
+            var tintB = planet.TintB * look.Blue;
             var brilliance = (float)Math.Clamp(planet.Brilliance, 0.0, 1.0);
             var sizePixels = StarBillboardSizing.CalculateCoreDiameterPixels(planet.Size);
 
@@ -1368,10 +1382,10 @@ public static class SkyStarSunMoonRenderer
             if (glowAlpha > 0.005f)
             {
                 var glowSize = sizePixels * (1f + (PlanetGlowSizeRange * brilliance));
-                PlanetBillboards.Add(Billboard(planet.Body, glowSize, planetAngularScale, planet.TintR, planet.TintG, planet.TintB, glowAlpha));
+                PlanetBillboards.Add(Billboard(planet.Body, glowSize, planetAngularScale, tintR, tintG, tintB, glowAlpha));
             }
 
-            PlanetBillboards.Add(Billboard(planet.Body, sizePixels, planetAngularScale, planet.TintR, planet.TintG, planet.TintB, alpha));
+            PlanetBillboards.Add(Billboard(planet.Body, sizePixels, planetAngularScale, tintR, tintG, tintB, alpha));
         }
 
         UploadBillboardBatch(clientApi, BrightStarBillboards, ref brightStarMesh, ref brightStarMeshCapacity, ref brightStarMeshData);
@@ -1902,12 +1916,15 @@ public static class SkyStarSunMoonRenderer
 
         var modelMatrix = BuildSkyModelMatrix(clientApi, residualRotation);
 
-        // No tint. The picture is the body's own colour, taken from a photograph of it, and the
-        // brightness the sky hands over is the horizon fade and the daylight -- which is why it goes
-        // to alpha rather than to the colour, so a planet low down thins out rather than dims to
-        // grey.
-        var alpha = (float)Math.Clamp(disc.Brightness, 0.0, 1.0);
-        var tint = Set(ScratchTint, 1f, 1f, 1f, alpha);
+        // The picture is the body's own colour, taken from a photograph of it, and the brightness
+        // the sky hands over is the horizon fade and the daylight -- which is why it goes to alpha
+        // rather than to the colour, so a planet low down thins out rather than dims to grey. The
+        // only tint is the air's, judged at the middle of the picture.
+        var look = SkyAtmospherePolicy.ServerEnabled
+            ? SkyAtmosphere.LookAt(DiscAltitudeDeg(disc), skyAir)
+            : AtmosphereLook.None;
+        var alpha = (float)Math.Clamp(disc.Brightness * look.Opacity, 0.0, 1.0);
+        var tint = Set(ScratchTint, look.Red, look.Green, look.Blue, alpha);
 
         ((IShaderProgram)shader).Uniform("skyShaded", 0);
         shader.RgbaTint = tint;
@@ -1916,6 +1933,21 @@ public static class SkyStarSunMoonRenderer
         CopyToFloatArray(modelMatrix, modelMatrixBuffer);
         ((IShaderProgram)shader).UniformMatrix("modelMatrix", modelMatrixBuffer);
         DrawMesh(clientApi, discMesh);
+    }
+
+    /// <summary>The altitude of the middle of a disc's picture, for the air in front of it.</summary>
+    private static double DiscAltitudeDeg(RenderedPlanetDisc disc)
+    {
+        double x = 0.0, y = 0.0, z = 0.0;
+        for (var corner = 0; corner < disc.QuadCorners.Count; corner++)
+        {
+            x += disc.QuadCorners[corner].X;
+            y += disc.QuadCorners[corner].Y;
+            z += disc.QuadCorners[corner].Z;
+        }
+
+        var length = Math.Sqrt((x * x) + (y * y) + (z * z));
+        return length > 1e-9 ? Math.Asin(Math.Clamp(y / length, -1.0, 1.0)) * 180.0 / Math.PI : 90.0;
     }
 
     private static int ResolvePlanetDiscTexture(ICoreClientAPI clientApi, RenderedPlanetDisc disc)

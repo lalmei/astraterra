@@ -114,6 +114,11 @@ public sealed class StarsClientCommands
                 .WithArgs(api.ChatCommands.Parsers.Word("pixel|photo|vanilla"))
                 .HandleWith(args => TextCommandResult.Success(SetMoonArt(api, GetStringArg(args, 0))))
             .EndSubCommand()
+            .BeginSubCommand("sun")
+                .WithDescription("Choose how the sun is drawn: Vintage Story's own square, or a round disc of the same size.")
+                .WithArgs(api.ChatCommands.Parsers.Word("square|round"))
+                .HandleWith(args => TextCommandResult.Success(SetSunShape(api, GetStringArg(args, 0))))
+            .EndSubCommand()
             .BeginSubCommand("sky-grid")
                 .WithArgs(api.ChatCommands.Parsers.Word("none|horizontal|equatorial|both"))
                 .HandleWith(args => TextCommandResult.Success(SetSkyGridMode(api, GetStringArg(args, 0))))
@@ -500,6 +505,25 @@ public sealed class StarsClientCommands
             SkyGridMode.Both => "Sky grids set to both: horizontal is cyan; equatorial is rose.",
             _ => "Sky coordinate grids disabled."
         };
+    }
+
+    /// <summary>
+    /// Picks the sun's picture. Saved, and from now on it replaces any default the server sends.
+    /// </summary>
+    private string SetSunShape(ICoreClientAPI api, string value)
+    {
+        if (!SunShapeParser.TryParse(value, out var shape))
+        {
+            return "Usage: .stars sun square|round";
+        }
+
+        config.ChooseSunShape(shape);
+        AstraTerraConfigLoader.Store(api, config);
+        api.Logger.Notification("AstraTerra sun shape changed: shape={0}", config.SunShape);
+
+        return shape == SunShape.Round
+            ? "Sun set to round: a disc the size of Vintage Story's square."
+            : "Sun set to square: Vintage Story's own sun.";
     }
 
     /// <summary>

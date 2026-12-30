@@ -221,7 +221,8 @@ public sealed class NearBodyRenderer : IRenderer
                 try
                 {
                     spheres.Draw(placed, casters, calendar.TotalDays, (float)SkyDaylight.Read(api),
-                        modelMatrix, Telescope?.SkyScale() ?? default);
+                        modelMatrix, Telescope?.SkyScale() ?? default, SkyAirReader.Read(api),
+                        api.ElapsedMilliseconds / 1000.0);
                     return;
                 }
                 catch (Exception error)
